@@ -1,0 +1,16 @@
+meta:
+  environment: node22
+  toolchain:
+    name: npm
+    version: 10
+build:
+  image: node:22-alpine
+  commands:
+    - npm ci || npm install
+    - npm run build
+  artifacts: .output
+run:
+  image: node:22-alpine
+  command: node .output/server/index.mjs
+  containerPort: 3000
+  persistenceMount: /data
