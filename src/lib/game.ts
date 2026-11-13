@@ -50,26 +50,26 @@ export const STAGES: Record<number, { title: string; text: string[] }> = {
   1: {
     title: "Этап 1. Введение",
     text: [
-      "Каждый ход вы выбираете: «Сотрудничать» (положить монету) или «Обмануть» (не класть).",
-      "Оба сотрудничают: +2 / +2. Оба обманывают: 0 / 0. Вы сотрудничаете, а вас обманули: −1 вам, +3 обманщику.",
-      "Матч — 10 ходов, выбор делается одновременно. На игру даётся 1 минута: не успели — оставшиеся ходы считаются обманом с 0 баллов.",
-      "Игра 1: случайный соперник, вы видите его имя.",
+      "Каждый ход вы выбираете: «Сотрудничать» или «Обмануть».",
+      "Если оба сотрудничают: +2 / +2. Оба обманывают: 0 / 0. Вы сотрудничаете, а вас обманули: −1 вам, +3 обманщику.",
+      "Игра 1 длится 10 ходов, на игру даётся 1 минута: не успели — оставшиеся ходы считаются обманом с 0 баллов.",
     ],
   },
   2: {
     title: "Этап 2. Репутация",
     text: [
-      "Теперь вы видите репутацию соперника — его последние ходы (до 15 ячеек).",
-      "Красный крестик ставится, только если игрок обманул того, кто сотрудничал. Во всех остальных случаях — зелёная галочка.",
-      "Ваши ходы тоже формируют вашу репутацию. Игры 2 и 3, по 1 минуте.",
+      "Теперь вы видите репутацию соперника — его последние ходы (справа — самые последние).",
+      "Красный крестик означает, что игрок обманул того, кто сотрудничал. Во всех остальных случаях — зелёная галочка.",
+      "Ваши ходы тоже формируют вашу репутацию.",
+      "По таким правилам вы играете 2 игры. Игры 2 и 3 длятся 10 ходов, на каждую даётся 1 минута.",
     ],
   },
   3: {
     title: "Этап 3. Выбор партнёров",
     text: [
-      "Вам предлагают партнёра: видна только его репутация, без имени.",
-      "Нажмите «Я согласен играть с этим партнером» или «Я не согласен…». Имя раскрывается после обоюдного согласия, затем — дуэль на 10 ходов.",
-      "Отказ возвращает обоих в поиск. Не нашли пару за 2 минуты — 0 баллов. Игры 4 и 5.",
+      "Теперь вы видите репутацию партнёра до того, как играть с ним. И можете отказаться от игры с ним (от игры с вами тоже могут отказаться).",
+      "Отказ возвращает обоих в поиск. Не нашли пару за 2 минуты — получаете 0 баллов.",
+      "По таким правилам вы играете 2 игры. Игры 4 и 5 длятся 10 ходов, на каждую даётся 2 минуты.",
     ],
   },
   4: {
@@ -413,12 +413,12 @@ function matchmake(room: Room, now: number) {
       const a = pool[i];
       if (used.has(a)) continue;
       const pa = room.players[a];
-      const patient = now - pa.poolSince > 10_000;
+      const patient = now - pa.poolSince > 3_000;
       let partner = -2;
       for (let j = i + 1; j < pool.length; j++) {
         const b = pool[j];
         if (used.has(b)) continue;
-        if (room.declined.has(pairKey(a, b)) && !(patient && now - room.players[b].poolSince > 10_000)) continue;
+        if (room.declined.has(pairKey(a, b)) && !(patient && now - room.players[b].poolSince > 3_000)) continue;
         partner = b;
         break;
       }
@@ -614,7 +614,7 @@ export interface PlayerView {
   };
   last: LastTurn | null;
   gameTurns: Turn[];
-  proposal: null | { oppRep: boolean[]; myAcc: boolean | null };
+  proposal: null | { id: number; oppRep: boolean[]; myAcc: boolean | null };
   myRep: boolean[];
   free: number;
   final: FinalStats | null;
@@ -721,7 +721,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
       const pr = room.props.get(p.propId)!;
       const amA = pr.a === pid;
       status = "proposal";
-      proposal = { oppRep: repOf(room, amA ? pr.b : pr.a).slice(-cfg.hist), myAcc: amA ? pr.accA : pr.accB };
+      proposal = { id: pr.id, oppRep: repOf(room, amA ? pr.b : pr.a).slice(-cfg.hist), myAcc: amA ? pr.accA : pr.accB };
     } else status = p.done ? "done" : "searching";
   }
   // last resolved turn of this game for the reveal animation
