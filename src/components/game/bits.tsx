@@ -1,0 +1,90 @@
+import { Check, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { Outcome, Turn } from "@/lib/game";
+import { REP_LEN, TURNS } from "@/lib/game";
+import { cn } from "@/lib/utils";
+
+export function RepStrip({ marks, len = REP_LEN }: { marks: boolean[]; len?: number }) {
+  const cells = Array.from({ length: len }, (_, i) => marks[marks.length - len + i]);
+  return (
+    <div className="flex flex-wrap gap-1" aria-label="Репутация">
+      {cells.map((m, i) => (
+        <span
+          key={i}
+          className={cn(
+            "flex size-5 items-center justify-center rounded-sm border",
+            m === undefined && "border-dashed border-input",
+            m === true && "border-success/40 bg-success/15 text-success",
+            m === false && "border-destructive/40 bg-destructive/15 text-destructive",
+          )}
+        >
+          {m === true && <Check className="size-3.5" strokeWidth={3} />}
+          {m === false && <X className="size-3.5" strokeWidth={3} />}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export const OUTCOME_LABEL: Record<Outcome, string> = {
+  cc: "Взаимное сотрудничество",
+  cd: "Вас обманули",
+  dc: "Вы обманули",
+  dd: "Взаимный обман",
+  none: "Без пары",
+};
+
+export function OutcomeDot({ o, t, className }: { o?: Outcome; t?: 1; className?: string }) {
+  return (
+    <span
+      title={o ? OUTCOME_LABEL[o] + (t ? " (тайм-аут)" : "") : "Впереди"}
+      className={cn(
+        "inline-block size-4 rounded-full border",
+        !o && "border-dashed border-input",
+        o === "cc" && "border-success bg-success",
+        o === "dc" && "border-destructive bg-destructive",
+        o === "cd" && "border-2 border-destructive bg-transparent",
+        o === "dd" && (t ? "border-muted-foreground/40 bg-muted" : "border-muted-foreground bg-muted-foreground"),
+        o === "none" && "border-input bg-muted",
+        className,
+      )}
+    />
+  );
+}
+
+export function TurnRow({ turns }: { turns: Turn[] }) {
+  return (
+    <div className="flex gap-1.5">
+      {Array.from({ length: TURNS }, (_, i) => (
+        <OutcomeDot key={i} o={turns[i]?.o} t={turns[i]?.t} />
+      ))}
+    </div>
+  );
+}
+
+export function Legend() {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {(["cc", "dc", "cd", "dd", "none"] as Outcome[]).map((o) => (
+        <span key={o} className="flex items-center gap-1.5">
+          <OutcomeDot o={o} className="size-3" /> {OUTCOME_LABEL[o]}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Countdown synced to server clock (offset = serverNow - localNow at receipt). */
+export function Countdown({ endsAt, offset, className }: { endsAt: number; offset: number; className?: string }) {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => force((x) => x + 1), 250);
+    return () => clearInterval(id);
+  }, []);
+  const left = Math.max(0, Math.ceil((endsAt - (Date.now() + offset)) / 1000));
+  return (
+    <span className={cn("font-mono tabular-nums", left <= 10 && "text-destructive", className)}>
+      {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+    </span>
+  );
+}

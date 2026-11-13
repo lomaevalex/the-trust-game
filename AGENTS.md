@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Game logic lives in `src/lib/game.ts` as one engine used by both the server rooms (`src/lib/rooms.server.ts`, in-memory) and client-only training — keeps rules identical in both modes.
+- Online play goes through `/api/room` (GET status/full, POST create/join/start/next/skip/finish/fill/report/delete); players poll ~1 s during an active duel because of the 1-second reveal.
+- Deploy target is Amvera Node (nitro `node-server`, `npm start`), no external database.
