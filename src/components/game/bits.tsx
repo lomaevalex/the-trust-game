@@ -7,19 +7,19 @@ import { cn } from "@/lib/utils";
 export function RepStrip({ marks, len = REP_LEN }: { marks: boolean[]; len?: number }) {
   const cells = Array.from({ length: len }, (_, i) => marks[marks.length - len + i]);
   return (
-    <div className="flex flex-wrap gap-1" aria-label="Репутация">
+    <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${len}, minmax(0, 1.25rem))` }} aria-label="Репутация">
       {cells.map((m, i) => (
         <span
           key={i}
           className={cn(
-            "flex size-5 items-center justify-center rounded-sm border",
+            "flex aspect-square w-full items-center justify-center rounded-sm border",
             m === undefined && "border-dashed border-input",
             m === true && "border-success/40 bg-success/15 text-success",
             m === false && "border-destructive/40 bg-destructive/15 text-destructive",
           )}
         >
-          {m === true && <Check className="size-3.5" strokeWidth={3} />}
-          {m === false && <X className="size-3.5" strokeWidth={3} />}
+          {m === true && <Check className="size-[70%]" strokeWidth={3} />}
+          {m === false && <X className="size-[70%]" strokeWidth={3} />}
         </span>
       ))}
     </div>

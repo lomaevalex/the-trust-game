@@ -68,7 +68,7 @@ export const STAGES: Record<number, { title: string; text: string[] }> = {
     title: "Этап 3. Выбор партнёров",
     text: [
       "Вам предлагают партнёра: видна только его репутация, без имени.",
-      "Нажмите «Согласен» или «Отказаться». Имя раскрывается после обоюдного согласия, затем — дуэль на 10 ходов.",
+      "Нажмите «Я согласен играть с этим партнером» или «Я не согласен…». Имя раскрывается после обоюдного согласия, затем — дуэль на 10 ходов.",
       "Отказ возвращает обоих в поиск. Не нашли пару за 2 минуты — 0 баллов. Игры 4 и 5.",
     ],
   },
@@ -132,6 +132,11 @@ export interface Proposal {
   accA: boolean | null;
   accB: boolean | null;
   created: number;
+  /** bot decision: time and answer (bots accept 70% after 5–10 s) */
+  atA?: number;
+  atB?: number;
+  yesA?: boolean;
+  yesB?: boolean;
 }
 
 export interface Snap {
@@ -417,26 +422,18 @@ function matchmake(room: Room, now: number) {
         partner = b;
         break;
       }
-      if (partner === -2) {
-        // nobody else in the pool: after 10 s offer a house Copycat (humans only)
-        const others = pool.filter((x) => x !== a && !used.has(x)).length;
-        if (!pa.bot && others === 0 && patient) partner = HOUSE;
-        else continue;
-      }
+      if (partner === -2) continue;
       used.add(a);
-      if (partner !== HOUSE) used.add(partner);
-      if (isBot(room, a) && isBot(room, partner)) {
-        createMatch(room, a, partner, now);
-        continue;
+      used.add(partner);
+      const pr: Proposal = { id: room.nextId++, a, b: partner, accA: null, accB: null, created: now };
+      if (pa.bot) {
+        pr.atA = now + 5000 + rnd(room) * 5000;
+        pr.yesA = rnd(room) < BOT_ACCEPT;
       }
-      const pr: Proposal = {
-        id: room.nextId++,
-        a,
-        b: partner,
-        accA: pa.bot ? true : null,
-        accB: isBot(room, partner) ? true : null,
-        created: now,
-      };
+      if (room.players[partner].bot) {
+        pr.atB = now + 5000 + rnd(room) * 5000;
+        pr.yesB = rnd(room) < BOT_ACCEPT;
+      }
       room.props.set(pr.id, pr);
       pa.propId = pr.id;
       if (partner !== HOUSE) room.players[partner].propId = pr.id;
@@ -445,7 +442,11 @@ function matchmake(room: Room, now: number) {
   room.version++;
 }
 
+export const BOT_ACCEPT = 0.7;
+
 function settleProposal(room: Room, pr: Proposal, now: number) {
+  if (pr.accA === null && pr.atA !== undefined && now >= pr.atA) pr.accA = pr.yesA!;
+  if (pr.accB === null && pr.atB !== undefined && now >= pr.atB) pr.accB = pr.yesB!;
   const declined = pr.accA === false || pr.accB === false || now - pr.created > 20_000;
   const accepted = pr.accA === true && pr.accB === true;
   if (!declined && !accepted) return;
@@ -614,6 +615,8 @@ export interface PlayerView {
   last: LastTurn | null;
   gameTurns: Turn[];
   proposal: null | { oppRep: boolean[]; myAcc: boolean | null };
+  myRep: boolean[];
+  free: number;
   final: FinalStats | null;
 }
 
@@ -623,6 +626,7 @@ export interface FinalStats {
   blockGame: number[];
   blockRank: number;
   blockTotals: number[];
+  blockSizes: number[];
   histogram: { label: string; count: number; mine: boolean }[];
   rankInBlock: number;
   blockSize: number;
@@ -671,6 +675,7 @@ function finalFor(room: Room, p: Player): FinalStats {
     hist: p.hist,
     gameScores: p.gameScores,
     blockGame: room.blockGame.map((b) => b[p.block]),
+    blockSizes: totals.map((_, b) => room.players.filter((x) => x.block === b).length),
     blockRank: sortedBlocks.indexOf(totals[p.block]) + 1,
     blockTotals: totals,
     histogram: histogram(
@@ -742,6 +747,11 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
     last,
     gameTurns: lastT,
     proposal,
+    myRep: repOf(room, pid),
+    free:
+      status === "searching"
+        ? room.players.filter((x) => x.id !== pid && x.block === p.block && !x.done && x.matchId === null && x.propId === null).length
+        : 0,
     final: room.phase === "finished" ? finalFor(room, p) : null,
   };
 }

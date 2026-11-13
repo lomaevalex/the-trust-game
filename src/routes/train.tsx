@@ -1,3 +1,4 @@
+import { GAMES } from "@/lib/game";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -82,7 +83,7 @@ function Train() {
             <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={restart}>
               Начать заново
             </Button>
-            <RulesDialog />
+            <RulesDialog stage={view ? GAMES[view.game].stage : 1} />
             <ThemeSwitcher />
           </div>
         </div>

@@ -44,3 +44,27 @@ describe("rules", () => {
     expect(room.players[1].marks).toEqual([true]);
   });
 });
+
+describe("bot partner choice", () => {
+  it("bots decide in 5–10 s and accept about 70% of proposals", () => {
+    const now = 0;
+    const room = createRoom("T", "h", 7, now);
+    fillBots(room, 600, now);
+    startRoom(room);
+    for (let g = 0; g < 3; g++) endGame(room, 0), startGame(room, 0);
+    room.game = 3;
+    startGame(room, now);
+    tick(room, now + 1000);
+    const props = [...room.props.values()];
+    expect(props.length).toBeGreaterThan(100);
+    for (const p of props) {
+      expect(p.atA! - p.created).toBeGreaterThanOrEqual(5000);
+      expect(p.atA! - p.created).toBeLessThanOrEqual(10000);
+    }
+    tick(room, now + 4999);
+    expect(room.props.size).toBe(props.length);
+    const yes = props.flatMap((p) => [p.yesA, p.yesB]).filter(Boolean).length / (props.length * 2);
+    expect(yes).toBeGreaterThan(0.62);
+    expect(yes).toBeLessThan(0.78);
+  });
+});

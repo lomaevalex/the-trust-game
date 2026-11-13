@@ -26,7 +26,7 @@ function feedback(good: boolean) {
   }
 }
 
-export function RulesDialog() {
+export function RulesDialog({ stage = 1 }: { stage?: number }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -39,7 +39,7 @@ export function RulesDialog() {
           <DialogTitle>Как играть</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 text-sm">
-          {[1, 2, 3].map((s) => (
+          {[1, 2, 3, 4].filter((s) => s <= stage).map((s) => (
             <div key={s}>
               <p className="font-semibold">{STAGES[s].title}</p>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
@@ -58,11 +58,11 @@ export function RulesDialog() {
 
 function Coin({ move, delay }: { move: Move; delay?: boolean }) {
   return move === "C" ? (
-    <div className={cn("flex size-14 items-center justify-center rounded-full border-4 border-success bg-success/20 font-mono text-lg font-bold text-success animate-coin-drop", delay && "[animation-delay:120ms]")}>
+    <div className={cn("flex size-10 items-center justify-center rounded-full border-4 border-success bg-success/20 font-mono text-lg font-bold text-success animate-coin-drop", delay && "[animation-delay:120ms]")}>
       ¢
     </div>
   ) : (
-    <div className="flex size-14 items-center justify-center rounded-full border-4 border-dashed border-muted-foreground/50 font-mono text-lg text-muted-foreground animate-coin-keep">
+    <div className="flex size-10 items-center justify-center rounded-full border-4 border-dashed border-muted-foreground/50 font-mono text-lg text-muted-foreground animate-coin-keep">
       ∅
     </div>
   );
@@ -71,9 +71,9 @@ function Coin({ move, delay }: { move: Move; delay?: boolean }) {
 function Reveal({ last }: { last: LastTurn }) {
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
   return (
-    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 rounded-xl bg-card/95 backdrop-blur-sm">
-      <p className="text-xs uppercase tracking-widest text-muted-foreground">Ход {last.turn}</p>
-      <div className="flex items-end gap-10">
+    <div className="flex items-center justify-center gap-6">
+      <p className="w-14 text-xs uppercase tracking-widest text-muted-foreground">Ход {last.turn}</p>
+      <div className="flex items-end gap-8">
         <div className="flex flex-col items-center gap-2">
           <Coin move={last.me} />
           <span className="text-xs text-muted-foreground">Вы</span>
@@ -163,7 +163,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
               </div>
               <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs text-muted-foreground">
                 <div>
-                  За игру
+                  За эту игру
                   <div className="font-mono text-base font-bold text-foreground">{view.gameScore}</div>
                 </div>
                 <div>
@@ -177,18 +177,14 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
               </div>
             </div>
 
-            <div className="relative mt-4 rounded-xl border border-input bg-card p-4">
-              {reveal && <Reveal last={reveal} />}
-              {view.status === "match" && view.match && (
-                <div>
+            {view.status === "match" && view.match && (
+              <>
+                <div className="mt-4 rounded-xl border border-input bg-card p-4">
                   <div className="flex items-center justify-between">
                     <div className="min-w-0">
                       <p className="text-xs text-muted-foreground">Соперник</p>
                       <p className="truncate font-semibold">{view.match.oppName}</p>
                     </div>
-                    <span className="font-mono text-sm text-muted-foreground">
-                      ход {Math.min(view.match.turn + 1, 10)}/10
-                    </span>
                   </div>
                   {view.match.oppRep && (
                     <div className="mt-3">
@@ -196,44 +192,54 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                       <RepStrip marks={view.match.oppRep} len={cfg.hist} />
                     </div>
                   )}
-                  <div className="mt-4">
+                </div>
+                <div className="mt-4 rounded-xl border border-input bg-card p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs text-muted-foreground">Ваши ходы</p>
+                    <span className="font-mono text-sm text-muted-foreground">ход {Math.min(view.match.turn + 1, 10)}/10</span>
+                  </div>
+                  <div className="mt-2">
                     <TurnRow turns={view.gameTurns} />
                   </div>
-                  {view.match.waiting ? (
-                    <p className="mt-6 flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-                      <Loader2 className="size-4 animate-spin" /> Ждём выбор соперника…
-                    </p>
-                  ) : (
-                    <div className="mt-5 grid grid-cols-1 gap-3">
-                      <Button size="lg" disabled={busy || !!reveal} className="h-14 bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => act(() => onMove("C"))}>
-                        Сотрудничать
-                      </Button>
-                      <Button size="lg" variant="outline" disabled={busy || !!reveal} className="h-14 border-destructive/50 text-base text-destructive hover:bg-destructive/10" onClick={() => act(() => onMove("D"))}>
-                        Обмануть
-                      </Button>
-                    </div>
-                  )}
+                  <div className="mt-3 flex h-24 items-center justify-center border-t border-input pt-3">
+                    {reveal ? (
+                      <Reveal last={reveal} />
+                    ) : view.match.waiting ? (
+                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Loader2 className="size-4 animate-spin" /> Ждём выбор соперника…
+                      </p>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Ваш выбор?</p>
+                    )}
+                  </div>
+                  <div className="mt-3 grid grid-cols-1 gap-3">
+                    <Button size="lg" disabled={busy || !!reveal || view.match.waiting} className="h-14 bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => act(() => onMove("C"))}>
+                      Сотрудничать
+                    </Button>
+                    <Button size="lg" variant="outline" disabled={busy || !!reveal || view.match.waiting} className="h-14 border-destructive/50 text-base text-destructive hover:bg-destructive/10" onClick={() => act(() => onMove("D"))}>
+                      Обмануть
+                    </Button>
+                  </div>
                 </div>
-              )}
+              </>
+            )}
+            {view.status !== "match" && (
+            <div className="mt-4 rounded-xl border border-input bg-card p-4">
               {view.status === "proposal" && view.proposal && (
                 <div>
-                  <p className="font-semibold">Предложен партнёр</p>
-                  <p className="text-xs text-muted-foreground">Имя откроется после обоюдного согласия.</p>
-                  <div className="mt-3">
-                    <p className="mb-1 text-xs text-muted-foreground">Репутация</p>
-                    <RepStrip marks={view.proposal.oppRep} len={cfg.hist} />
-                  </div>
+                  <p className="mb-2 font-semibold">Ваш случайный партнёр, его репутация:</p>
+                  <RepStrip marks={view.proposal.oppRep} len={cfg.hist} />
                   {view.proposal.myAcc ? (
                     <p className="mt-6 flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
                       <Loader2 className="size-4 animate-spin" /> Ждём ответа партнёра…
                     </p>
                   ) : (
-                    <div className="mt-5 grid grid-cols-2 gap-3">
-                      <Button size="lg" disabled={busy} onClick={() => act(() => onAccept(true))}>
-                        Согласен
+                    <div className="mt-5 grid grid-cols-1 gap-3">
+                      <Button size="lg" className="h-auto min-h-12 whitespace-normal py-3" disabled={busy} onClick={() => act(() => onAccept(true))}>
+                        Я согласен играть с этим партнером
                       </Button>
-                      <Button size="lg" variant="outline" disabled={busy} onClick={() => act(() => onAccept(false))}>
-                        Отказаться
+                      <Button size="lg" variant="outline" className="h-auto min-h-12 whitespace-normal py-3" disabled={busy} onClick={() => act(() => onAccept(false))}>
+                        Я не согласен играть с этим партнером
                       </Button>
                     </div>
                   )}
@@ -243,7 +249,10 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                 <div className="py-8 text-center">
                   <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />
                   <p className="mt-3 font-semibold">Ищем партнёра…</p>
-                  <p className="text-xs text-muted-foreground">Без пары до конца таймера — 0 баллов.</p>
+                  <p className="mt-1 text-sm">
+                    Свободных партнёров: <span className="font-mono font-bold">{view.free}</span>
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">Без пары до конца таймера — 0 баллов.</p>
                 </div>
               )}
               {(view.status === "done" || view.status === "idle") && (
@@ -256,6 +265,11 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                   {doneAction && <div className="mt-4">{doneAction}</div>}
                 </div>
               )}
+            </div>
+            )}
+            <div className="mt-4 rounded-xl border border-input bg-card p-4">
+              <p className="mb-1 text-xs text-muted-foreground">Ваша репутация</p>
+              <RepStrip marks={view.myRep ?? []} />
             </div>
             <div className="mt-4">
               <Legend />
@@ -311,11 +325,10 @@ function Final({ f, name, total, action }: { f: FinalStats; name: string; total:
         {f.inTop3 && <p className="mt-2 rounded-md bg-success/15 px-3 py-2 text-sm font-semibold text-success">Вы в ТОП-3 блока-победителя!</p>}
       </div>
       <div className="grid grid-cols-2 gap-2 text-center text-xs text-muted-foreground">
-        <Stat label="Ваш блок" value={`${f.blockRank} из 6`} />
-        <Stat label="Блок-победитель" value={`Блок ${f.winnerBlock + 1}`} />
         <Stat label="Место в блоке" value={`${f.rankInBlock} / ${f.blockSize}`} />
         <Stat label="Место среди всех" value={`${f.rankAll} / ${f.totalPlayers}`} />
       </div>
+      <BlockRating f={f} />
       <ChartCard title="Ваши баллы по играм">
         <LineChart data={personal}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
@@ -347,7 +360,10 @@ function Final({ f, name, total, action }: { f: FinalStats; name: string; total:
         </BarChart>
       </ChartCard>
       <div className="rounded-xl border border-input bg-card p-3">
-        <p className="mb-2 text-sm font-semibold">История ходов</p>
+        <div className="mb-2 flex items-center justify-between text-sm font-semibold">
+          <span>История ходов</span>
+          <span className="font-mono tabular-nums">Итого: {total}</span>
+        </div>
         <div className="space-y-2">
           {byGame.map((turns, i) => (
             <div key={i} className="flex items-center gap-2">
@@ -383,6 +399,37 @@ function ChartCard({ title, children }: { title: string; children: React.ReactEl
         <ResponsiveContainer width="100%" height="100%">
           {children}
         </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+function BlockRating({ f }: { f: FinalStats }) {
+  const sizes = f.blockSizes ?? f.blockTotals.map(() => 1);
+  const rows = f.blockTotals
+    .map((t, b) => ({ b, t, n: sizes[b] }))
+    .filter((r) => r.n > 0)
+    .sort((a, b) => b.t - a.t);
+  const mine = f.blockRank;
+  return (
+    <div className="rounded-xl border border-input bg-card p-3">
+      <p className="mb-2 text-sm font-semibold">Рейтинг блоков</p>
+      <div className="space-y-1">
+        {rows.map((r, i) => {
+          const isMine = i + 1 === mine;
+          const win = r.b === f.winnerBlock;
+          return (
+            <div key={r.b} className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 text-sm", isMine && "bg-accent font-semibold")}>
+              <span className="w-5 font-mono text-muted-foreground">{i + 1}</span>
+              <span className="flex-1 truncate">
+                Блок {r.b + 1}
+                {isMine && " · ваш"}
+                {win && <span className="ml-1 text-success">· победитель</span>}
+              </span>
+              <span className="font-mono tabular-nums">{r.t}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

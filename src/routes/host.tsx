@@ -276,9 +276,6 @@ function Host() {
         {header(
           view.phase === "playing" ? (
             <>
-              <Button variant="outline" disabled={busy} onClick={() => act("skip")}>
-                Завершить игру {cfg.n} досрочно
-              </Button>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button variant="destructive">Завершить игру</Button>
