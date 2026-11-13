@@ -27,12 +27,14 @@ export const Route = createFileRoute("/host")({
       { name: "description", content: "Создайте комнату, покажите QR-код и управляйте этапами игры." },
       { property: "og:title", content: "Ведущий — Эволюция доверия" },
       { property: "og:description", content: "Лобби, этапы и аналитика для проектора." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Host,
 });
 
-const BLOCK_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"];
+const BLOCK_COLORS = Array.from({ length: 6 }, (_, i) => `var(--block-${i + 1})`);
 const tip = { background: "var(--popover)", border: "1px solid var(--border)", fontSize: 12 };
 
 function Host() {
@@ -218,7 +220,6 @@ function Host() {
           {header(<Button onClick={newGame}>Новая игра</Button>)}
           <p className="mt-8 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">Итоги</p>
           <h1 className="mt-2 text-4xl font-bold">Победил блок {f.winnerBlock + 1}</h1>
-          <p className="mt-1 text-muted-foreground">Самые хитрые из самого честного блока:</p>
           <ol className="mt-4 grid gap-3 sm:grid-cols-3">
             {f.top3.map((p, i) => (
               <li key={p.name} className="rounded-xl border border-input bg-card p-4">
@@ -228,6 +229,13 @@ function Host() {
               </li>
             ))}
           </ol>
+          {f.craftiest && (
+            <div className="mt-3 rounded-xl border border-input bg-card p-4">
+              <span className="text-sm text-muted-foreground">Самый хитрый</span>
+              <p className="break-words text-xl font-semibold">{f.craftiest.name}</p>
+              <p className="font-mono text-2xl font-bold text-success">{f.craftiest.total}</p>
+            </div>
+          )}
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {f.blocks.map((b, i) => (
               <div key={i} className={`rounded-xl border bg-card p-3 ${i === f.winnerBlock ? "border-success" : "border-input"}`}>
@@ -341,8 +349,7 @@ function Host() {
               <Area dataKey="min" name="Минимум" stroke="var(--destructive)" fill="transparent" strokeDasharray="4 4" />
             </AreaChart>
           </Panel>
-          <Panel title="Баллы по 6 блокам">
-            {stage4 ? (
+          {stage4 && <Panel title="Баллы по 6 блокам">
               <LineChart data={blocks}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="t" hide />
@@ -353,10 +360,7 @@ function Host() {
                   <Line key={i} dataKey={`b${i + 1}`} name={`Блок ${i + 1}`} stroke={c} dot={false} strokeWidth={2} />
                 ))}
               </LineChart>
-            ) : (
-              <div className="flex h-full items-center justify-center text-center text-muted-foreground">Скрыто до этапа 4</div>
-            )}
-          </Panel>
+          </Panel>}
           <Panel title="Доля сотрудничества по играм, %">
             <BarChart data={coop}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
@@ -366,25 +370,7 @@ function Host() {
               <Bar dataKey="v" name="Сотрудничество, %" fill="var(--chart-2)" />
             </BarChart>
           </Panel>
-          <Panel title="Размер блоков">
-            <BarChart data={view.blockSizes.map((v, i) => ({ b: stage4 ? `Блок ${i + 1}` : `?`, v }))}>
-              <XAxis dataKey="b" fontSize={11} stroke="var(--muted-foreground)" />
-              <YAxis fontSize={11} width={32} stroke="var(--muted-foreground)" allowDecimals={false} />
-              <Tooltip contentStyle={tip} />
-              <Bar dataKey="v" name="Игроков" fill="var(--chart-6)" />
-            </BarChart>
-          </Panel>
         </div>
-
-        <details className="mt-6 rounded-xl border border-input bg-card p-4">
-          <summary className="cursor-pointer text-sm text-muted-foreground">QR-код для опоздавших</summary>
-          <div className="mt-4 flex flex-wrap items-center gap-6">
-            <div className="rounded-xl bg-white p-4">
-              <QRCodeSVG value={link} size={260} bgColor="#ffffff" fgColor="#000000" />
-            </div>
-            <p className="break-all font-mono">{link}</p>
-          </div>
-        </details>
       </div>
     </main>
   );

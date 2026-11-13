@@ -33,3 +33,5 @@ use the editor.
 - Game logic lives in `src/lib/game.ts` as one engine used by both the server rooms (`src/lib/rooms.server.ts`, in-memory) and client-only training — keeps rules identical in both modes.
 - Online play goes through `/api/room` (GET status/full, POST create/join/start/next/skip/finish/fill/report/delete); players poll ~1 s during an active duel because of the 1-second reveal.
 - Deploy target is Amvera Node (nitro `node-server`, `npm start`), no external database.
+- Final player and host histograms use the same engine-derived global score range and ten bins, so all blocks are comparable.
+- Block charts use dedicated theme-aware block color tokens, keeping six series distinct without changing other chart roles.

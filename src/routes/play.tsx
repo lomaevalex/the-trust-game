@@ -16,6 +16,8 @@ export const Route = createFileRoute("/play")({
       { name: "description", content: "Подключитесь к комнате ведущего и играйте в «Эволюцию доверия»." },
       { property: "og:title", content: "Эволюция доверия — вход игрока" },
       { property: "og:description", content: "Сканируйте QR-код ведущего и вступайте в игру." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Play,

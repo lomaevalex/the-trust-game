@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPlayer, botMove, createRoom, endGame, fillBots, payoff, playerView, startGame, startRoom, tick } from "@/lib/game";
+import { addPlayer, botMove, craftiestPlayer, createRoom, endGame, fillBots, hostView, payoff, playerAccept, playerView, startGame, startRoom, tick } from "@/lib/game";
 
 describe("rules", () => {
   it("payoffs", () => {
@@ -58,13 +58,93 @@ describe("bot partner choice", () => {
     const props = [...room.props.values()];
     expect(props.length).toBeGreaterThan(100);
     for (const p of props) {
-      expect(p.atA! - p.created).toBeGreaterThanOrEqual(5000);
-      expect(p.atA! - p.created).toBeLessThanOrEqual(10000);
+      expect(p.atA).toBeDefined();
+      if (p.atA === undefined) throw new Error("Missing bot decision time");
+      expect(p.atA - p.created).toBeGreaterThanOrEqual(5000);
+      expect(p.atA - p.created).toBeLessThanOrEqual(10000);
     }
     tick(room, now + 4999);
     expect(room.props.size).toBe(props.length);
     const yes = props.flatMap((p) => [p.yesA, p.yesB]).filter(Boolean).length / (props.length * 2);
     expect(yes).toBeGreaterThan(0.62);
     expect(yes).toBeLessThan(0.78);
+  });
+});
+
+describe("partner refusals", () => {
+  it("excludes rejected partners from availability and never pairs them again in the same game", () => {
+    const room = createRoom("T", "h", 7, 0);
+    addPlayer(room, "A", "a", null, 0);
+    addPlayer(room, "B", "b", null, 0);
+    startRoom(room);
+    room.game = 3;
+    startGame(room, 0);
+    tick(room, 1000);
+    expect(room.props.size).toBe(1);
+    playerAccept(room, 0, false, 1001);
+    expect(playerView(room, 0, 1001).free).toBe(0);
+    tick(room, 30_000);
+    expect(room.props.size).toBe(0);
+    expect(room.matches.size).toBe(0);
+    endGame(room, 120_000);
+    expect(room.players[0].gameScores[3]).toBe(0);
+    expect(room.players[0].hist.every((h) => h.o === "none")).toBe(true);
+    startGame(room, 121_000);
+    tick(room, 122_000);
+    expect(room.props.size).toBe(1);
+  });
+
+  it("does not bypass bot refusals when finishing games", () => {
+    const room = createRoom("T", "h", 7, 0);
+    addPlayer(room, "A", "a", "coop", 0);
+    addPlayer(room, "B", "b", "coop", 0);
+    startRoom(room);
+    room.game = 3;
+    startGame(room, 0);
+    tick(room, 1000);
+    playerAccept(room, 0, false, 1001);
+    endGame(room, 120_000);
+    expect(room.players.map((p) => p.total)).toEqual([0, 0]);
+  });
+});
+
+describe("final prizes and distributions", () => {
+  function resultRoom() {
+    const room = createRoom("T", "h", 7, 0);
+    for (let i = 0; i < 4; i++) addPlayer(room, `P${i}`, `${i}`, null, 0);
+    room.players.forEach((p, i) => { p.block = i < 3 ? 0 : 1; p.total = i < 3 ? 70 : 190; });
+    room.phase = "finished";
+    return room;
+  }
+
+  it("awards Самый хитрый to the overall score leader from a losing block", () => {
+    const room = resultRoom();
+    expect(craftiestPlayer(room)?.id).toBe(3);
+    expect(hostView(room, 0).final?.craftiest).toEqual({ name: "P3", total: 190 });
+    expect(playerView(room, 3, 0).final?.isCraftiest).toBe(true);
+    expect(playerView(room, 3, 0).final?.inTop3).toBe(false);
+  });
+
+  it("does not duplicate the winning block's first place", () => {
+    const room = resultRoom();
+    room.players[0].total = 200;
+    expect(craftiestPlayer(room)).toBeNull();
+    expect(hostView(room, 0).final?.craftiest).toBeNull();
+  });
+
+  it("uses ten identical global bins in every block and includes global extrema", () => {
+    const room = resultRoom();
+    room.players[0].total = -10;
+    const final = hostView(room, 0).final;
+    if (!final) throw new Error("Missing final");
+    const labels = final.blocks[0].hist.map((h) => h.label);
+    expect(labels).toHaveLength(10);
+    expect(labels[0]).toBe("-10…10");
+    expect(labels[9]).toBe("170…190 (вкл.)");
+    for (const block of final.blocks) expect(block.hist.map((h) => h.label)).toEqual(labels);
+    expect(final.blocks[0].hist[0].count).toBe(1);
+    expect(final.blocks[1].hist[9].count).toBe(1);
+    expect(final.blocks.map((b) => b.hist.reduce((sum, h) => sum + h.count, 0))).toEqual([3, 1, 0, 0, 0, 0]);
+    expect(playerView(room, 3, 0).final?.histogram.map((h) => h.label)).toEqual(labels);
   });
 });

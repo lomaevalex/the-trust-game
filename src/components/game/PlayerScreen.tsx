@@ -259,7 +259,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                       <Reveal last={reveal} />
                     </div>
                   )}
-                  <p className="font-semibold">Матч завершён: {view.gameScore > 0 ? "+" : ""}{view.gameScore}</p>
+                   <p className="font-semibold">Игра {cfg.n} завершена: {view.gameScore > 0 ? "+" : ""}{view.gameScore}</p>
                   <div className="mt-3 flex justify-center">
                     <TurnRow turns={view.gameTurns} />
                   </div>
@@ -286,6 +286,13 @@ function Brief({ game, total, action }: { game: number; total: number; action?: 
   const st = STAGES[cfg.stage];
   return (
     <div className="mt-6">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">Игра {cfg.n} из 9</p>
+        <div className="shrink-0 text-right">
+          <div className="font-mono text-3xl font-bold leading-none tabular-nums">{total}</div>
+          <div className="mt-1 text-xs text-muted-foreground">ваши баллы</div>
+        </div>
+      </div>
       {newStage ? (
         <>
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">Новый этап</p>
@@ -302,7 +309,7 @@ function Brief({ game, total, action }: { game: number; total: number; action?: 
         <h1 className="text-2xl font-bold">Перерыв</h1>
       )}
       <p className="mt-4 text-sm text-muted-foreground">
-        Следующая: игра {cfg.n} из 9 · {cfg.dur === 120 ? "2 минуты" : "1 минута"}. Ваши баллы: <b className="font-mono text-foreground">{total}</b>
+        Следующая: игра {cfg.n} из 9 · {cfg.dur === 120 ? "2 минуты" : "1 минута"}.
       </p>
       {action ? <div className="mt-6">{action}</div> : <p className="mt-6 text-sm text-muted-foreground">Ждём, когда ведущий запустит игру.</p>}
     </div>
@@ -322,6 +329,7 @@ function Final({ f, name, total, action }: { f: FinalStats; name: string; total:
           <span className="font-mono">{total}</span> баллов
         </h1>
         {f.inTop3 && <p className="mt-2 rounded-md bg-success/15 px-3 py-2 text-sm font-semibold text-success">Вы в ТОП-3 блока-победителя!</p>}
+        {f.isCraftiest && <p className="mt-2 rounded-md bg-success/15 px-3 py-2 text-sm font-semibold text-success">Ваш приз — «Самый хитрый»!</p>}
       </div>
       <div className="grid grid-cols-2 gap-2 text-center text-xs text-muted-foreground">
         <Stat label="Место в блоке" value={`${f.rankInBlock} / ${f.blockSize}`} />

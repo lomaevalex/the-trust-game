@@ -75,10 +75,9 @@ export const STAGES: Record<number, { title: string; text: string[] }> = {
   4: {
     title: "Этап 4. Блоки игроков",
     text: [
-      "Раскрываем секрет: с самого начала все игроки были разделены на 6 скрытых блоков, и пары составлялись только внутри блока.",
-      "Сумма баллов блока — сумма баллов всех его игроков.",
-      "Побеждают ТОП-3 игрока из блока с максимальной суммой — самые хитрые из самого честного блока.",
-      "Игры 6–9: выбор партнёра, по 1 минуте.",
+      "Раскрываем секрет: с самого начала все игроки были разделены на 6 скрытых блоков, и пары составлялись только внутри своего блока. Сумма баллов блока: равна сумме баллов всех его игроков.",
+      "Условие победы: побеждают ТОП-3 игрока из блока с максимальной суммой баллов — самые мудрые из самого сотрудничающего блока.",
+      "Формат раундов: Игры 6–9 проходят по правилам выбора партнёра, длительность каждой — 1 минута.",
     ],
   },
 };
@@ -413,12 +412,11 @@ function matchmake(room: Room, now: number) {
       const a = pool[i];
       if (used.has(a)) continue;
       const pa = room.players[a];
-      const patient = now - pa.poolSince > 3_000;
       let partner = -2;
       for (let j = i + 1; j < pool.length; j++) {
         const b = pool[j];
         if (used.has(b)) continue;
-        if (room.declined.has(pairKey(a, b)) && !(patient && now - room.players[b].poolSince > 3_000)) continue;
+        if (room.declined.has(pairKey(a, b))) continue;
         partner = b;
         break;
       }
@@ -500,9 +498,18 @@ function fastForwardBots(room: Room, now: number) {
     for (const p of room.players) if (p.bot && !p.done && p.matchId === null && p.propId === null) pools[p.block].push(p.id);
     for (const pool of pools) {
       shuffle(room, pool);
-      for (let i = 0; i + 1 < pool.length; i += 2) {
-        createMatch(room, pool[i], pool[i + 1], now);
-        const m = room.matches.get(room.players[pool[i]].matchId!)!;
+      const used = new Set<number>();
+      for (let i = 0; i < pool.length; i++) {
+        const a = pool[i];
+        if (used.has(a)) continue;
+        const b = pool.slice(i + 1).find((id) => !used.has(id) && !room.declined.has(pairKey(a, id)));
+        if (b === undefined) continue;
+        used.add(a);
+        used.add(b);
+        createMatch(room, a, b, now);
+        const matchId = room.players[a].matchId;
+        const m = matchId === null ? undefined : room.matches.get(matchId);
+        if (!m) continue;
         while (!m.over) resolveTurn(room, m, now);
       }
     }
@@ -634,21 +641,33 @@ export interface FinalStats {
   totalPlayers: number;
   winnerBlock: number;
   inTop3: boolean;
+  isCraftiest: boolean;
 }
 
-export function histogram(values: number[], bins: number, mark?: number) {
-  if (!values.length) return [];
-  const min = Math.min(...values),
-    max = Math.max(...values);
-  const w = Math.max(1, Math.ceil((max - min + 1) / bins));
-  const out = Array.from({ length: Math.ceil((max - min + 1) / w) }, (_, i) => ({
-    label: `${min + i * w}…${min + i * w + w - 1}`,
+export function histogram(values: number[], bins: number, mark?: number, range?: [number, number]) {
+  if (!values.length && !range) return [];
+  const [min, max] = range ?? [Math.min(...values), Math.max(...values)];
+  const w = max > min ? (max - min) / bins : 1;
+  const boundary = (i: number) => Number((min + i * w).toFixed(2));
+  const out = Array.from({ length: bins }, (_, i) => ({
+    label: `${boundary(i)}…${boundary(i + 1)}${i === bins - 1 ? " (вкл.)" : ""}`,
     count: 0,
     mine: false,
   }));
-  for (const v of values) out[Math.floor((v - min) / w)].count++;
-  if (mark !== undefined) out[Math.floor((mark - min) / w)].mine = true;
+  const index = (v: number) => Math.max(0, Math.min(bins - 1, Math.floor((v - min) / w)));
+  for (const v of values) out[index(v)].count++;
+  if (mark !== undefined) out[index(mark)].mine = true;
   return out;
+}
+
+export function craftiestPlayer(room: Room): Player | null {
+  const best = [...room.players].sort((a, b) => b.total - a.total || a.id - b.id)[0];
+  return best && best.block !== winnerBlock(room) ? best : null;
+}
+
+function scoreRange(room: Room): [number, number] {
+  const values = room.players.map((p) => p.total);
+  return values.length ? [Math.min(...values), Math.max(...values)] : [0, 0];
 }
 
 export function winnerBlock(room: Room): number {
@@ -680,8 +699,9 @@ function finalFor(room: Room, p: Player): FinalStats {
     blockTotals: totals,
     histogram: histogram(
       mates.map((x) => x.total),
-      12,
+      10,
       p.total,
+      scoreRange(room),
     ),
     rankInBlock: mates.filter((x) => x.total > p.total).length + 1,
     blockSize: mates.length,
@@ -689,6 +709,7 @@ function finalFor(room: Room, p: Player): FinalStats {
     totalPlayers: room.players.length,
     winnerBlock: wb,
     inTop3: blockTop3(room, wb).some((x) => x.id === p.id),
+    isCraftiest: craftiestPlayer(room)?.id === p.id,
   };
 }
 
@@ -750,7 +771,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
     myRep: repOf(room, pid),
     free:
       status === "searching"
-        ? room.players.filter((x) => x.id !== pid && x.block === p.block && !x.done && x.matchId === null && x.propId === null).length
+        ? room.players.filter((x) => x.id !== pid && x.block === p.block && !x.done && x.matchId === null && x.propId === null && !room.declined.has(pairKey(pid, x.id))).length
         : 0,
     final: room.phase === "finished" ? finalFor(room, p) : null,
   };
@@ -775,6 +796,7 @@ export interface HostView {
   final: null | {
     winnerBlock: number;
     top3: { name: string; total: number }[];
+    craftiest: { name: string; total: number } | null;
     blocks: { total: number; hist: { label: string; count: number; mine: boolean }[] }[];
   };
 }
@@ -789,11 +811,17 @@ export function hostView(room: Room, now: number): HostView {
     final = {
       winnerBlock: wb,
       top3: blockTop3(room, wb).map(({ name, total }) => ({ name, total })),
+      craftiest: (() => {
+        const p = craftiestPlayer(room);
+        return p ? { name: p.name, total: p.total } : null;
+      })(),
       blocks: totals.map((total, b) => ({
         total,
         hist: histogram(
           room.players.filter((p) => p.block === b).map((p) => p.total),
           10,
+          undefined,
+          scoreRange(room),
         ),
       })),
     };

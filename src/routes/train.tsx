@@ -26,6 +26,8 @@ export const Route = createFileRoute("/train")({
       { name: "description", content: "Сыграйте все 9 игр против 599 ботов с разными стратегиями." },
       { property: "og:title", content: "Тренировка — Эволюция доверия" },
       { property: "og:description", content: "Вы и 599 ботов: Copycat, Grudger, Detective и другие." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Train,

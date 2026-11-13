@@ -8,6 +8,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Игра о доверии: дилемма заключённого, репутация и блоки игроков. Тренировка с ботами или онлайн-игра в группе." },
       { property: "og:title", content: "Эволюция доверия" },
       { property: "og:description", content: "Сотрудничать или обмануть? Мультиплеерная игра по мотивам The Evolution of Trust." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Index,
@@ -44,7 +46,7 @@ function Index() {
             </a>
           ))}
         </nav>
-        <footer className="mt-10 text-xs text-muted-foreground">Эволюция доверия · v1.2</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Эволюция доверия · v1.3</footer>
       </div>
     </main>
   );
