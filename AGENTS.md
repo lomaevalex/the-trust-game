@@ -35,3 +35,5 @@ use the editor.
 - Deploy target is Amvera Node (nitro `node-server`, `npm start`), no external database.
 - Final player and host histograms use the same engine-derived global score range and ten bins, so all blocks are comparable.
 - Block charts use dedicated theme-aware block color tokens, keeping six series distinct without changing other chart roles.
+- Track resolved participant decisions per game in the shared engine for cooperation percentages; exclude house bots and timeout placeholders to match participant scoring.
+- Pace bot matches through engine timestamps in both modes; never fast-forward unplayed bot turns at game end, preserving realistic timing.

@@ -18,7 +18,7 @@ import {
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { Countdown } from "@/components/game/bits";
 import { ApiError, apiGet, apiPost, jitter, nextDelay } from "@/lib/api";
-import { GAMES, MAX_PLAYERS, STAGES, type HostView } from "@/lib/game";
+import { cooperationPercent, GAMES, MAX_PLAYERS, STAGES, type HostView } from "@/lib/game";
 
 export const Route = createFileRoute("/host")({
   head: () => ({
@@ -188,10 +188,10 @@ function Host() {
               <p className="text-sm text-muted-foreground">Ссылка для входа</p>
               <p className="break-all font-mono text-lg">{link}</p>
               <p className="mt-4 text-sm text-muted-foreground">
-                Игроков: <b className="font-mono text-foreground">{total}</b> / {MAX_PLAYERS}
+                Игроков: <b className="font-mono text-foreground">{total}</b>
                 {view.bots > 0 && ` (из них ботов: ${view.bots})`}
               </p>
-              <Button size="lg" className="mt-4 w-full" disabled={busy || total < 2} onClick={() => act("start")}>
+              <Button size="lg" className="mt-4 w-full" disabled={busy || total < 1} onClick={() => act("start")}>
                 Старт игры
               </Button>
               <Button variant="outline" className="mt-2 w-full" disabled={busy || total >= MAX_PLAYERS} onClick={() => act("fill")}>
@@ -274,7 +274,7 @@ function Host() {
   const blocks = view.snaps.map((s) => ({ t: s.t, ...Object.fromEntries(s.blocks.map((v, i) => [`b${i + 1}`, v])) }));
   const coop = GAMES.map((g, i) => ({
     g: `И${g.n}`,
-    v: view.coopGame[i] !== undefined ? Math.round((view.coopGame[i] / Math.max(1, total * 10)) * 100) : null,
+    v: cooperationPercent(view.coopGame[i] ?? 0, view.movesGame[i] ?? 0),
   }));
   const stage4 = cfg.stage >= 4;
 
@@ -318,7 +318,7 @@ function Host() {
             <div className="text-right">
               <Countdown endsAt={view.endsAt} offset={offset} className="text-5xl font-bold" />
               <p className="text-sm text-muted-foreground">
-                Матчей идёт: <span className="font-mono">{view.active}</span> · завершили: <span className="font-mono">{view.done}</span>/{total}
+                Матчей идёт: <span className="font-mono">{view.active}</span> · завершили: <span className="font-mono tabular-nums">{view.done}/{total}</span>
               </p>
             </div>
           )}
@@ -341,7 +341,7 @@ function Host() {
               <XAxis dataKey="t" hide />
               <YAxis fontSize={11} width={36} stroke="var(--muted-foreground)" />
               <Tooltip contentStyle={tip} />
-              <Area dataKey="max" name="Максимум" stroke="var(--chart-6)" fill="transparent" strokeDasharray="4 4" />
+              <Area dataKey="max" name="Максимум" stroke="var(--success)" fill="transparent" strokeDasharray="4 4" />
               <Area dataKey="p90" name="90%" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.08} />
               <Area dataKey="p75" name="75%" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.12} />
               <Area dataKey="med" name="Медиана" stroke="var(--chart-1)" strokeWidth={3} fill="transparent" />

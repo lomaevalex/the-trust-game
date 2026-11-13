@@ -68,7 +68,7 @@ export const STAGES: Record<number, { title: string; text: string[] }> = {
     title: "Этап 3. Выбор партнёров",
     text: [
       "Теперь вы видите репутацию партнёра до того, как играть с ним. И можете отказаться от игры с ним (от игры с вами тоже могут отказаться).",
-      "Отказ возвращает обоих в поиск. Не нашли пару за 2 минуты — получаете 0 баллов.",
+      "Отказ возвращает обоих в поиск нового партнера. Не нашли пару за 2 минуты — получаете 0 баллов.",
       "По таким правилам вы играете 2 игры. Игры 4 и 5 длятся 10 ходов, на каждую даётся 2 минуты.",
     ],
   },
@@ -166,6 +166,7 @@ export interface Room {
   snaps: Snap[];
   blockGame: number[][];
   coopGame: number[];
+  movesGame: number[];
   lastSnapAt: number;
   lastMatchAt: number;
   createdAt: number;
@@ -230,6 +231,7 @@ export function createRoom(code: string, hostToken: string, seed: number, now: n
     snaps: [],
     blockGame: [],
     coopGame: [],
+    movesGame: [],
     lastSnapAt: 0,
     lastMatchAt: 0,
     createdAt: now,
@@ -281,6 +283,7 @@ export function fillBots(room: Room, upTo: number, now: number) {
 }
 
 export function startRoom(room: Room) {
+  if (room.phase !== "lobby" || room.players.length === 0) return;
   const order = shuffle(room, room.players.map((p) => p.id));
   // small rooms: use fewer blocks so people play each other, not only house bots
   const nb = Math.max(1, Math.min(BLOCKS, Math.floor(order.length / 2)));
@@ -291,7 +294,7 @@ export function startRoom(room: Room) {
 }
 
 const isBot = (room: Room, id: number) => id === HOUSE || room.players[id].bot !== null;
-const archOf = (room: Room, id: number): Arch => (id === HOUSE ? "copycat" : room.players[id].bot!);
+const archOf = (room: Room, id: number): Arch => (id === HOUSE ? "copycat" : room.players[id].bot ?? "copycat");
 
 function repOf(room: Room, id: number): boolean[] {
   return id === HOUSE ? [] : room.players[id].marks.slice(-REP_LEN);
@@ -300,7 +303,9 @@ function repOf(room: Room, id: number): boolean[] {
 function beginTurn(room: Room, m: Match, now: number) {
   m.ca = isBot(room, m.a) ? botMove(archOf(room, m.a), m.ma, m.mb, room) : null;
   m.cb = isBot(room, m.b) ? botMove(archOf(room, m.b), m.mb, m.ma, room) : null;
-  if (m.botbot) m.nextBotAt = now + 1200 + rnd(room) * 2800;
+  m.nextBotAt = isBot(room, m.a) || isBot(room, m.b)
+    ? Math.max(now, m.revealUntil) + 1000 + Math.floor(rnd(room) * 1001)
+    : 0;
 }
 
 function createMatch(room: Room, a: number, b: number, now: number) {
@@ -349,12 +354,13 @@ function finishMatch(room: Room, m: Match) {
 }
 
 function resolveTurn(room: Room, m: Match, now: number) {
-  const a = m.ca!,
-    b = m.cb!;
+  const a = m.ca, b = m.cb;
+  if (a === null || b === null) return;
   const [pa, pb] = payoff(a, b);
   record(room, m.a, a, b, pa);
   record(room, m.b, b, a, pb);
   room.coopGame[room.game] = (room.coopGame[room.game] ?? 0) + (m.a !== HOUSE && a === "C" ? 1 : 0) + (m.b !== HOUSE && b === "C" ? 1 : 0);
+  room.movesGame[room.game] = (room.movesGame[room.game] ?? 0) + Number(m.a !== HOUSE) + Number(m.b !== HOUSE);
   m.ma.push(a);
   m.mb.push(b);
   m.turn++;
@@ -366,7 +372,7 @@ function resolveTurn(room: Room, m: Match, now: number) {
 
 function stepMatch(room: Room, m: Match, now: number) {
   if (m.over || m.ca === null || m.cb === null) return;
-  if (m.botbot ? now < m.nextBotAt : now < m.revealUntil) return;
+  if (now < Math.max(m.nextBotAt, m.revealUntil)) return;
   resolveTurn(room, m, now);
 }
 
@@ -376,6 +382,7 @@ export function startGame(room: Room, now: number) {
   room.props.clear();
   room.declined.clear();
   room.coopGame[room.game] = 0;
+  room.movesGame[room.game] = 0;
   for (const p of room.players) {
     p.matchId = null;
     p.propId = null;
@@ -485,40 +492,8 @@ export function blockTotals(room: Room): number[] {
   return b;
 }
 
-/** Bots are simulations: run their unfinished games to completion at game end. */
-function fastForwardBots(room: Room, now: number) {
-  for (const m of [...room.matches.values()]) {
-    if (!m.botbot) continue;
-    while (!m.over) {
-      resolveTurn(room, m, now);
-    }
-  }
-  if (GAMES[room.game].kind === "choice") {
-    const pools: number[][] = Array.from({ length: BLOCKS }, () => []);
-    for (const p of room.players) if (p.bot && !p.done && p.matchId === null && p.propId === null) pools[p.block].push(p.id);
-    for (const pool of pools) {
-      shuffle(room, pool);
-      const used = new Set<number>();
-      for (let i = 0; i < pool.length; i++) {
-        const a = pool[i];
-        if (used.has(a)) continue;
-        const b = pool.slice(i + 1).find((id) => !used.has(id) && !room.declined.has(pairKey(a, id)));
-        if (b === undefined) continue;
-        used.add(a);
-        used.add(b);
-        createMatch(room, a, b, now);
-        const matchId = room.players[a].matchId;
-        const m = matchId === null ? undefined : room.matches.get(matchId);
-        if (!m) continue;
-        while (!m.over) resolveTurn(room, m, now);
-      }
-    }
-  }
-}
-
 export function endGame(room: Room, now: number) {
   if (room.phase !== "playing") return;
-  fastForwardBots(room, now);
   for (const m of [...room.matches.values()]) {
     // current turn: whoever didn't answer while the other cooperated gets a red cross
     const sides: [number, Move | null, Move | null][] = [
@@ -648,9 +623,9 @@ export function histogram(values: number[], bins: number, mark?: number, range?:
   if (!values.length && !range) return [];
   const [min, max] = range ?? [Math.min(...values), Math.max(...values)];
   const w = max > min ? (max - min) / bins : 1;
-  const boundary = (i: number) => Number((min + i * w).toFixed(2));
+  const boundary = (i: number) => Math.round(min + i * w);
   const out = Array.from({ length: bins }, (_, i) => ({
-    label: `${boundary(i)}…${boundary(i + 1)}${i === bins - 1 ? " (вкл.)" : ""}`,
+    label: `${boundary(i)}…${boundary(i + 1)}`,
     count: 0,
     mine: false,
   }));
@@ -658,6 +633,10 @@ export function histogram(values: number[], bins: number, mark?: number, range?:
   for (const v of values) out[index(v)].count++;
   if (mark !== undefined) out[index(mark)].mine = true;
   return out;
+}
+
+export function cooperationPercent(cooperated: number, made: number): number | null {
+  return made > 0 ? Math.round((cooperated / made) * 100) : null;
 }
 
 export function craftiestPlayer(room: Room): Player | null {
@@ -791,6 +770,7 @@ export interface HostView {
   blockGame: number[][];
   blockNow: number[];
   coopGame: number[];
+  movesGame: number[];
   active: number;
   done: number;
   final: null | {
@@ -840,6 +820,7 @@ export function hostView(room: Room, now: number): HostView {
     blockGame: room.blockGame,
     blockNow: totals,
     coopGame: room.coopGame,
+    movesGame: room.movesGame,
     active: room.matches.size,
     done: room.players.filter((p) => p.done).length,
     final,

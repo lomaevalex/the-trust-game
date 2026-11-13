@@ -7,25 +7,6 @@ import { GAMES, STAGES, type FinalStats, type LastTurn, type Move, type PlayerVi
 import { Countdown, Legend, RepStrip, TurnRow } from "./bits";
 import { cn } from "@/lib/utils";
 
-function feedback(good: boolean) {
-  try {
-    navigator.vibrate?.(good ? 30 : [40, 60, 40]);
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = good ? 880 : 220;
-    g.gain.setValueAtTime(0.05, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.25);
-    setTimeout(() => ctx.close(), 400);
-  } catch {
-    /* no audio */
-  }
-}
-
 export function RulesDialog({ stage = 1 }: { stage?: number }) {
   return (
     <Dialog>
@@ -56,13 +37,13 @@ export function RulesDialog({ stage = 1 }: { stage?: number }) {
   );
 }
 
-function Coin({ move, delay }: { move: Move; delay?: boolean }) {
+function Coin({ move }: { move: Move }) {
   return move === "C" ? (
-    <div className={cn("flex size-10 items-center justify-center rounded-full border-4 border-success bg-success/20 font-mono text-lg font-bold text-success animate-coin-drop", delay && "[animation-delay:120ms]")}>
+    <div className={cn("flex size-10 items-center justify-center rounded-full border-4 border-success bg-success/20 font-mono text-lg font-bold text-success animate-coin-slide")}>
       ¢
     </div>
   ) : (
-    <div className="flex size-10 items-center justify-center rounded-full border-4 border-dashed border-muted-foreground/50 font-mono text-lg text-muted-foreground animate-coin-keep">
+    <div className="flex size-10 items-center justify-center rounded-full border-4 border-dashed border-muted-foreground/50 font-mono text-lg text-muted-foreground animate-coin-slide">
       ∅
     </div>
   );
@@ -113,7 +94,6 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
     if (view.last && key !== seen.current && view.last.turn === view.gameTurns.length) {
       seen.current = key;
       setReveal(view.last);
-      feedback(view.last.pm >= 0);
       setTimeout(() => setReveal(null), 1200);
     }
   }, [view]);
@@ -148,7 +128,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
         ) : view.phase === "finished" && view.final ? (
           <Final f={view.final} name={view.name} total={view.total} action={finalAction} />
         ) : view.phase === "brief" ? (
-          <Brief game={view.game} total={view.total} action={briefAction} />
+          <Brief game={view.game} total={view.total} block={view.block} action={briefAction} />
         ) : (
           <>
             <div className="mt-4 rounded-xl border border-input bg-card p-3">
@@ -157,7 +137,6 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                   <p className="font-semibold leading-tight">{STAGES[cfg.stage].title}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Игра {cfg.n}/9 · За эту игру <span className="font-mono font-bold text-foreground">{view.gameScore}</span>
-                    {cfg.stage >= 4 && view.block !== null && <> · Блок <span className="font-mono font-bold text-foreground">{view.block + 1}</span></>}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -165,6 +144,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                   <div className="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">ваши баллы</div>
                 </div>
               </div>
+              {cfg.stage >= 4 && view.block !== null && <p className="mt-3 text-2xl font-bold">Ваш блок <span className="font-mono tabular-nums">{view.block + 1}</span></p>}
               <div className="mt-2 flex items-center justify-between border-t border-input pt-2 text-xs text-muted-foreground">
                 <span>Осталось времени</span>
                 <Countdown endsAt={view.endsAt} offset={offset} className="text-base font-bold text-foreground" />
@@ -280,7 +260,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
   );
 }
 
-function Brief({ game, total, action }: { game: number; total: number; action?: ReactNode }) {
+function Brief({ game, total, block, action }: { game: number; total: number; block: number | null; action?: ReactNode }) {
   const cfg = GAMES[game];
   const newStage = game === 0 || GAMES[game - 1].stage !== cfg.stage;
   const st = STAGES[cfg.stage];
@@ -293,6 +273,7 @@ function Brief({ game, total, action }: { game: number; total: number; action?: 
           <div className="mt-1 text-xs text-muted-foreground">ваши баллы</div>
         </div>
       </div>
+      {cfg.stage >= 4 && block !== null && <p className="mb-5 text-3xl font-bold">Ваш блок <span className="font-mono tabular-nums">{block + 1}</span></p>}
       {newStage ? (
         <>
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">Новый этап</p>

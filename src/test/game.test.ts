@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPlayer, botMove, craftiestPlayer, createRoom, endGame, fillBots, hostView, payoff, playerAccept, playerView, startGame, startRoom, tick } from "@/lib/game";
+import { addPlayer, botMove, cooperationPercent, craftiestPlayer, createRoom, endGame, fillBots, hostView, HOUSE, payoff, playerAccept, playerMove, playerView, startGame, startRoom, tick } from "@/lib/game";
 
 describe("rules", () => {
   it("payoffs", () => {
@@ -39,7 +39,7 @@ describe("rules", () => {
     const m = [...room.matches.values()][0];
     if (m.a === 0) m.ca = "D";
     else m.cb = "D";
-    tick(room, now + 10);
+    tick(room, now + 2000);
     expect(room.players[0].marks).toEqual([false]);
     expect(room.players[1].marks).toEqual([true]);
   });
@@ -140,11 +140,87 @@ describe("final prizes and distributions", () => {
     const labels = final.blocks[0].hist.map((h) => h.label);
     expect(labels).toHaveLength(10);
     expect(labels[0]).toBe("-10…10");
-    expect(labels[9]).toBe("170…190 (вкл.)");
+    expect(labels[9]).toBe("170…190");
     for (const block of final.blocks) expect(block.hist.map((h) => h.label)).toEqual(labels);
     expect(final.blocks[0].hist[0].count).toBe(1);
     expect(final.blocks[1].hist[9].count).toBe(1);
     expect(final.blocks.map((b) => b.hist.reduce((sum, h) => sum + h.count, 0))).toEqual([3, 1, 0, 0, 0, 0]);
     expect(playerView(room, 3, 0).final?.histogram.map((h) => h.label)).toEqual(labels);
+  });
+});
+
+describe("single-player launch and paced simulation", () => {
+  it("keeps an empty room in the lobby", () => {
+    const room = createRoom("T", "h", 1, 0);
+    startRoom(room);
+    expect(room.phase).toBe("lobby");
+    expect(room.version).toBe(1);
+  });
+
+  it("starts with one player paired with Copycat", () => {
+    const room = createRoom("T", "h", 1, 0);
+    addPlayer(room, "A", "a", null, 0);
+    startRoom(room);
+    expect(room.phase).toBe("brief");
+    startGame(room, 0);
+    const match = [...room.matches.values()][0];
+    expect(match.b).toBe(HOUSE);
+    expect(playerView(room, 0, 0).match?.oppName).toBe("Copycat (бот)");
+    playerMove(room, 0, "C", 0);
+    expect(room.players[0].total).toBe(0);
+    tick(room, 2000);
+    expect(room.players[0].total).toBe(2);
+    playerMove(room, 0, "D", 3000);
+    tick(room, 5000);
+    playerMove(room, 0, "C", 6000);
+    tick(room, 8000);
+    expect(room.players[0].hist.map((h) => h.o)).toEqual(["cc", "dc", "cd"]);
+  });
+
+  it("delays every bot turn by 1000–2000 ms after the reveal", () => {
+    const room = createRoom("T", "h", 1, 0);
+    fillBots(room, 2, 0);
+    startRoom(room);
+    startGame(room, 0);
+    const match = [...room.matches.values()][0];
+    for (let turn = 0; turn < 10; turn++) {
+      const start = match.revealUntil;
+      expect(match.nextBotAt - start).toBeGreaterThanOrEqual(1000);
+      expect(match.nextBotAt - start).toBeLessThanOrEqual(2000);
+      tick(room, match.nextBotAt - 1);
+      expect(match.turn).toBe(turn);
+      tick(room, match.nextBotAt);
+      expect(match.turn).toBe(turn + 1);
+    }
+  });
+
+  it("does not instantaneously finish unplayed bot turns at the deadline", () => {
+    const room = createRoom("T", "h", 1, 0);
+    fillBots(room, 2, 0);
+    startRoom(room);
+    startGame(room, 0);
+    endGame(room, 60_000);
+    expect(room.players.map((p) => p.total)).toEqual([0, 0]);
+    expect(room.movesGame[0]).toBe(0);
+  });
+
+  it("uses actual decisions for cooperation and excludes timeout placeholders", () => {
+    const room = createRoom("T", "h", 1, 0);
+    addPlayer(room, "A", "a", null, 0);
+    addPlayer(room, "B", "b", null, 0);
+    startRoom(room);
+    startGame(room, 0);
+    expect(cooperationPercent(0, 0)).toBeNull();
+    playerMove(room, 0, "C", 0);
+    playerMove(room, 1, "C", 0);
+    let view = hostView(room, 0);
+    expect(view.movesGame[0]).toBe(2);
+    expect(cooperationPercent(view.coopGame[0], view.movesGame[0])).toBe(100);
+    playerMove(room, 0, "C", 1000);
+    playerMove(room, 1, "D", 1000);
+    endGame(room, 60_000);
+    view = hostView(room, 60_000);
+    expect(view.movesGame[0]).toBe(4);
+    expect(cooperationPercent(view.coopGame[0], view.movesGame[0])).toBe(75);
   });
 });
