@@ -12,6 +12,6 @@ export const Route = createFileRoute("/host")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: HostScreen,
+  component: () => <HostScreen blockControl />,
 });
 

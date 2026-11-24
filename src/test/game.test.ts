@@ -241,3 +241,14 @@ describe("sly bot and masked names", () => {
     expect(n.split(" ").length).toBe(2);
   });
 });
+
+describe("host block count", async () => {
+  const { setBlocks } = await import("@/lib/game");
+  it("splits players into the host-chosen number of blocks", () => {
+    const room = createRoom("T", "h", 3, 0);
+    fillBots(room, 100, 0);
+    setBlocks(room, 3);
+    startRoom(room);
+    expect(new Set(room.players.map((p) => p.block)).size).toBe(3);
+  });
+});

@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, Loader2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend as RLegend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -17,12 +17,12 @@ import {
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { Countdown } from "@/components/game/bits";
 import { ApiError, apiGet, apiPost, jitter, nextDelay } from "@/lib/api";
-import { cooperationPercent, GAMES, MAX_PLAYERS, STAGES, type HostView } from "@/lib/game";
+import { cooperationPercent, BLOCKS, GAMES, MAX_PLAYERS, STAGES, type HostView } from "@/lib/game";
 
 const BLOCK_COLORS = Array.from({ length: 6 }, (_, i) => `var(--block-${i + 1})`);
 const tip = { background: "var(--popover)", border: "1px solid var(--border)", fontSize: 12 };
 
-export function HostScreen({ sessionKey = "trust", title = "Эволюция доверия" }: { sessionKey?: string; title?: string }) {
+export function HostScreen({ sessionKey = "trust", title = "Эволюция доверия", blockControl = false }: { sessionKey?: string; title?: string; blockControl?: boolean }) {
   const [code, setCode] = useState<string | null>(null);
   const [host, setHost] = useState<string | null>(null);
   const [view, setView] = useState<HostView | null>(null);
@@ -98,10 +98,10 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
     return () => window.removeEventListener("beforeunload", h);
   }, [view?.phase]);
 
-  const act = async (action: string) => {
+  const act = async (action: string, extra: Record<string, unknown> = {}) => {
     setBusy(true);
     try {
-      await apiPost({ action, room: code, host });
+      await apiPost({ action, room: code, host, ...extra });
       await refresh(true);
     } finally {
       setBusy(false);
@@ -176,6 +176,17 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
                 Игроков: <b className="font-mono text-foreground">{total}</b>
                 {view.bots > 0 && ` (из них ботов: ${view.bots})`}
               </p>
+              {blockControl && (
+                <div className="mt-4 inline-flex items-center gap-1 rounded-md border border-input">
+                  <Button variant="ghost" size="icon" className="size-8" aria-label="Меньше" disabled={busy || view.blocks <= 1} onClick={() => act("blocks", { count: view.blocks - 1 })}>
+                    <ChevronDown className="size-4" />
+                  </Button>
+                  <span className="w-6 text-center font-mono text-sm tabular-nums">{view.blocks}</span>
+                  <Button variant="ghost" size="icon" className="size-8" aria-label="Больше" disabled={busy || view.blocks >= BLOCKS} onClick={() => act("blocks", { count: view.blocks + 1 })}>
+                    <ChevronUp className="size-4" />
+                  </Button>
+                </div>
+              )}
               <Button size="lg" className="mt-4 w-full" disabled={busy || total < 1} onClick={() => act("start")}>
                 Старт игры
               </Button>

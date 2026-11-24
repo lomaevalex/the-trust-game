@@ -179,6 +179,7 @@ export interface Room {
   lastMatchAt: number;
   createdAt: number;
   lastActiveAt: number;
+  blocks: number;
 }
 
 // ---------- PRNG ----------
@@ -247,6 +248,7 @@ export function createRoom(code: string, hostToken: string, seed: number, now: n
     lastMatchAt: 0,
     createdAt: now,
     lastActiveAt: now,
+    blocks: BLOCKS,
   };
 }
 
@@ -293,11 +295,17 @@ export function fillBots(room: Room, upTo: number, now: number) {
   }
 }
 
+export function setBlocks(room: Room, n: number) {
+  if (room.phase !== "lobby") return;
+  room.blocks = Math.max(1, Math.min(BLOCKS, Math.round(n)));
+  room.version++;
+}
+
 export function startRoom(room: Room) {
   if (room.phase !== "lobby" || room.players.length === 0) return;
   const order = shuffle(room, room.players.map((p) => p.id));
   // small rooms: use fewer blocks so people play each other, not only house bots
-  const nb = Math.max(1, Math.min(BLOCKS, Math.floor(order.length / 2)));
+  const nb = Math.max(1, Math.min(room.blocks, Math.floor(order.length / 2)));
   order.forEach((id, i) => (room.players[id].block = i % nb));
   room.phase = "brief";
   room.game = 0;
@@ -769,6 +777,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
 
 export interface HostView {
   code: string;
+  blocks: number;
   phase: Phase;
   game: number;
   now: number;
@@ -819,6 +828,7 @@ export function hostView(room: Room, now: number): HostView {
   }
   return {
     code: room.code,
+    blocks: room.blocks,
     phase: room.phase,
     game: room.game,
     now,

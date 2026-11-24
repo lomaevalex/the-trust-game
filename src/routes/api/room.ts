@@ -10,6 +10,7 @@ import {
   playerAccept,
   playerMove,
   playerView,
+  setBlocks,
   startGame,
   startRoom,
 } from "@/lib/game";
@@ -19,7 +20,7 @@ const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "cache-control": "no-store" } });
 
 const Body = z.object({
-  action: z.enum(["create", "join", "start", "next", "skip", "finish", "fill", "report", "delete"]),
+  action: z.enum(["create", "join", "start", "next", "skip", "finish", "fill", "report", "delete", "blocks"]),
   room: z.string().max(10).optional(),
   host: z.string().max(80).optional(),
   token: z.string().max(80).optional(),
@@ -27,6 +28,7 @@ const Body = z.object({
   kind: z.enum(["move", "accept"]).optional(),
   move: z.enum(["C", "D"]).optional(),
   yes: z.boolean().optional(),
+  count: z.number().int().min(1).max(6).optional(),
 });
 
 export const Route = createFileRoute("/api/room")({
@@ -98,6 +100,9 @@ export const Route = createFileRoute("/api/room")({
             break;
           case "finish":
             finishRoom(room, now);
+            break;
+          case "blocks":
+            if (body.count) setBlocks(room, body.count);
             break;
           case "fill":
             fillBots(room, MAX_PLAYERS, now);
