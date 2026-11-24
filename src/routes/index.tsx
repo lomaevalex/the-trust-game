@@ -18,6 +18,7 @@ export const Route = createFileRoute("/")({
 const MODES = [
   { href: "/train", title: "Тренировка", desc: "Вы и 599 ботов в 6 блоках. Все 9 игр, мгновенно и без интернета." },
   { href: "/host", title: "Онлайн-игра", desc: "Создать комнату для группы: QR-код, управление этапами, аналитика на проекторе." },
+  { href: "/architects", title: "Игра для архитекторов", desc: "Создать комнату для группы: QR-код, управление этапами, аналитика на проекторе." },
 ];
 
 function Index() {
@@ -46,7 +47,7 @@ function Index() {
             </a>
           ))}
         </nav>
-        <footer className="mt-10 text-xs text-muted-foreground">Эволюция доверия · v1.5</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Эволюция доверия · v1.6</footer>
       </div>
     </main>
   );

@@ -37,3 +37,4 @@ use the editor.
 - Block charts use dedicated theme-aware block color tokens, keeping six series distinct without changing other chart roles.
 - Track resolved participant decisions per game in the shared engine for cooperation percentages; exclude house bots and timeout placeholders to match participant scoring.
 - Pace bot matches through engine timestamps in both modes; never fast-forward unplayed bot turns at game end, preserving realistic timing.
+- Host modes share `HostScreen` with distinct session-key prefixes, so identical gameplay stays in sync without restoring another mode's room.
