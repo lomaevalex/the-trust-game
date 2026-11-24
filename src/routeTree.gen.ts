@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ArchitectsRouteImport } from './routes/architects'
 import { Route as HostRouteImport } from './routes/host'
 import { Route as PlayRouteImport } from './routes/play'
 import { Route as TrainRouteImport } from './routes/train'
@@ -18,6 +19,11 @@ import { Route as ApiRoomRouteImport } from './routes/api/room'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArchitectsRoute = ArchitectsRouteImport.update({
+  id: '/architects',
+  path: '/architects',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HostRoute = HostRouteImport.update({
@@ -43,6 +49,7 @@ const ApiRoomRoute = ApiRoomRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/architects': typeof ArchitectsRoute
   '/host': typeof HostRoute
   '/play': typeof PlayRoute
   '/train': typeof TrainRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/architects': typeof ArchitectsRoute
   '/host': typeof HostRoute
   '/play': typeof PlayRoute
   '/train': typeof TrainRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/architects': typeof ArchitectsRoute
   '/host': typeof HostRoute
   '/play': typeof PlayRoute
   '/train': typeof TrainRoute
@@ -65,14 +74,22 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/host' | '/play' | '/train' | '/api/room'
+  fullPaths: '/' | '/architects' | '/host' | '/play' | '/train' | '/api/room'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/host' | '/play' | '/train' | '/api/room'
-  id: '__root__' | '/' | '/host' | '/play' | '/train' | '/api/room'
+  to: '/' | '/architects' | '/host' | '/play' | '/train' | '/api/room'
+  id:
+    | '__root__'
+    | '/'
+    | '/architects'
+    | '/host'
+    | '/play'
+    | '/train'
+    | '/api/room'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ArchitectsRoute: typeof ArchitectsRoute
   HostRoute: typeof HostRoute
   PlayRoute: typeof PlayRoute
   TrainRoute: typeof TrainRoute
@@ -86,6 +103,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/architects': {
+      id: '/architects'
+      path: '/architects'
+      fullPath: '/architects'
+      preLoaderRoute: typeof ArchitectsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/host': {
@@ -121,6 +145,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ArchitectsRoute: ArchitectsRoute,
   HostRoute: HostRoute,
   PlayRoute: PlayRoute,
   TrainRoute: TrainRoute,
