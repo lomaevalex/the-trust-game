@@ -46,7 +46,7 @@ function Index() {
             </a>
           ))}
         </nav>
-        <footer className="mt-10 text-xs text-muted-foreground">Эволюция доверия · v1.4</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Эволюция доверия · v1.5</footer>
       </div>
     </main>
   );

@@ -2,8 +2,8 @@
 // All randomness goes through the room's seeded PRNG.
 
 export type Move = "C" | "D";
-export type Arch = "copycat" | "cheat" | "coop" | "grudger" | "detective" | "copykitten" | "random";
-export const ARCHS: Arch[] = ["copycat", "cheat", "coop", "grudger", "detective", "copykitten", "random"];
+export type Arch = "copycat" | "cheat" | "coop" | "grudger" | "detective" | "copykitten" | "random" | "sly";
+export const ARCHS: Arch[] = ["copycat", "cheat", "coop", "grudger", "detective", "copykitten", "random", "sly"];
 export const ARCH_LABEL: Record<Arch, string> = {
   copycat: "Copycat",
   cheat: "Always Cheat",
@@ -12,7 +12,15 @@ export const ARCH_LABEL: Record<Arch, string> = {
   detective: "Detective",
   copykitten: "Copykitten",
   random: "Random",
+  sly: "Sly",
 };
+
+export const FIRST_NAMES = ["James","Olivia","Liam","Emma","Noah","Ava","Ethan","Sophia","Mason","Isabella","Lucas","Mia","Oliver","Amelia","Jacob","Harper","Logan","Evelyn","Henry","Abigail","Jack","Emily","Leo","Ella","Daniel","Grace","Samuel","Chloe","Owen","Lily","Ryan","Hannah","Nathan","Zoe","Caleb","Nora","Adam","Ruby","Max","Alice"];
+export const LAST_NAMES = ["Smith","Johnson","Brown","Taylor","Miller","Wilson","Moore","Clark","Lewis","Walker","Hall","Allen","Young","King","Wright","Scott","Green","Baker","Adams","Nelson","Carter","Mitchell","Roberts","Turner","Phillips","Campbell","Parker","Evans","Edwards","Collins","Stewart","Morris","Murphy","Cook","Rogers","Morgan","Cooper","Reed","Bailey","Bell"];
+/** Masked human-looking name so opponents cannot read a bot's strategy. */
+export function botName(r: { seed: number }): string {
+  return `${FIRST_NAMES[Math.floor(rnd(r) * FIRST_NAMES.length)]} ${LAST_NAMES[Math.floor(rnd(r) * LAST_NAMES.length)]}`;
+}
 
 export const TURNS = 10;
 export const BLOCKS = 6;
@@ -58,8 +66,8 @@ export const STAGES: Record<number, { title: string; text: string[] }> = {
   2: {
     title: "Этап 2. Репутация",
     text: [
-      "Теперь вы видите репутацию соперника — его последние ходы (справа — самые последние).",
-      "Красный крестик означает, что игрок обманул того, кто сотрудничал. Во всех остальных случаях — зелёная галочка.",
+      "Теперь вы видите репутацию соперника — сколько баллов он получил за последние ходы (справа — самые последние).",
+      "+3 (красный) — обманул сотрудничавшего, +2 (зелёный) — взаимное сотрудничество, 0 (жёлтый) — взаимный обман, −1 (серый) — его обманули.",
       "Ваши ходы тоже формируют вашу репутацию.",
       "По таким правилам вы играете 2 игры. Игры 2 и 3 длятся 10 ходов, на каждую даётся 1 минута.",
     ],
@@ -100,7 +108,7 @@ export interface Player {
   total: number;
   gameScores: number[];
   hist: Turn[];
-  marks: boolean[]; // true = ok, false = betrayal
+  marks: number[]; // points earned per turn
   matchId: number | null;
   propId: number | null;
   done: boolean;
@@ -116,8 +124,8 @@ export interface Match {
   cb: Move | null;
   ma: Move[];
   mb: Move[];
-  repA: boolean[];
-  repB: boolean[];
+  repA: number[];
+  repB: number[];
   revealUntil: number;
   nextBotAt: number;
   botbot: boolean;
@@ -207,6 +215,9 @@ export function botMove(a: Arch, mine: Move[], theirs: Move[], r: { seed: number
       return n >= 2 && theirs[n - 1] === "D" && theirs[n - 2] === "D" ? "D" : "C";
     case "random":
       return rnd(r) < 0.5 ? "C" : "D";
+    case "sly":
+      if (n >= TURNS - 1) return "D";
+      return n === 0 ? "C" : last;
   }
 }
 
@@ -278,7 +289,7 @@ export function fillBots(room: Room, upTo: number, now: number) {
   while (room.players.length < upTo) {
     const arch = ARCHS[Math.floor(rnd(room) * ARCHS.length)];
     i++;
-    addPlayer(room, `Бот ${i} · ${ARCH_LABEL[arch]}`, `bot-${room.code}-${i}`, arch, now);
+    addPlayer(room, botName(room), `bot-${room.code}-${i}`, arch, now);
   }
 }
 
@@ -296,7 +307,7 @@ export function startRoom(room: Room) {
 const isBot = (room: Room, id: number) => id === HOUSE || room.players[id].bot !== null;
 const archOf = (room: Room, id: number): Arch => (id === HOUSE ? "copycat" : room.players[id].bot ?? "copycat");
 
-function repOf(room: Room, id: number): boolean[] {
+function repOf(room: Room, id: number): number[] {
   return id === HOUSE ? [] : room.players[id].marks.slice(-REP_LEN);
 }
 
@@ -336,7 +347,7 @@ function record(room: Room, id: number, me: Move, opp: Move, p: number) {
   const pl = room.players[id];
   const o = (me === "C" ? (opp === "C" ? "cc" : "cd") : opp === "C" ? "dc" : "dd") as Outcome;
   pl.hist.push({ g: room.game, o, p });
-  pl.marks.push(!(me === "D" && opp === "C"));
+  pl.marks.push(p);
   if (pl.marks.length > 40) pl.marks.splice(0, pl.marks.length - 40);
   pl.total += p;
   pl.gameScores[room.game] += p;
@@ -503,7 +514,7 @@ export function endGame(room: Room, now: number) {
     for (const [id, mine, theirs] of sides) {
       if (id === HOUSE) continue;
       const p = room.players[id];
-      if (mine === null && theirs === "C") p.marks.push(false);
+      if (mine === null) p.marks.push(0);
       for (let t = m.turn; t < TURNS; t++) p.hist.push({ g: room.game, o: "dd", p: 0, t: 1 });
     }
     finishMatch(room, m);
@@ -590,14 +601,14 @@ export interface PlayerView {
   match: null | {
     turn: number;
     oppName: string | null;
-    oppRep: boolean[] | null;
+    oppRep: number[] | null;
     waiting: boolean; // I chose, waiting for opponent
     revealUntil: number;
   };
   last: LastTurn | null;
   gameTurns: Turn[];
-  proposal: null | { id: number; oppRep: boolean[]; myAcc: boolean | null };
-  myRep: boolean[];
+  proposal: null | { id: number; oppRep: number[]; myAcc: boolean | null };
+  myRep: number[];
   free: number;
   final: FinalStats | null;
 }
@@ -712,7 +723,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
       status = "match";
       match = {
         turn: m.turn,
-        oppName: opp === HOUSE ? "Copycat (бот)" : room.players[opp].name,
+        oppName: opp === HOUSE ? botName({ seed: m.id * 7919 + room.seed }) : room.players[opp].name,
         oppRep: cfg.hist ? (amA ? m.repB : m.repA).slice(-cfg.hist) : null,
         waiting: mine !== null && !isBot(room, pid),
         revealUntil: m.revealUntil,

@@ -1,10 +1,9 @@
-import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Outcome, Turn } from "@/lib/game";
 import { REP_LEN, TURNS } from "@/lib/game";
 import { cn } from "@/lib/utils";
 
-export function RepStrip({ marks, len = REP_LEN }: { marks: boolean[]; len?: number }) {
+export function RepStrip({ marks, len = REP_LEN }: { marks: number[]; len?: number }) {
   const cells = Array.from({ length: len }, (_, i) => marks[marks.length - len + i]);
   return (
     <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${len}, minmax(0, 1.25rem))` }} aria-label="Репутация">
@@ -12,14 +11,15 @@ export function RepStrip({ marks, len = REP_LEN }: { marks: boolean[]; len?: num
         <span
           key={i}
           className={cn(
-            "flex aspect-square w-full items-center justify-center rounded-sm border",
-            m === undefined && "border-dashed border-input",
-            m === true && "border-success/40 bg-success/15 text-success",
-            m === false && "border-destructive/40 bg-destructive/15 text-destructive",
+            "flex aspect-square w-full items-center justify-center rounded-sm font-mono text-[10px] font-bold tabular-nums leading-none",
+            m === undefined && "border border-dashed border-input",
+            m === 3 && "bg-destructive text-destructive-foreground",
+            m === 2 && "bg-success text-success-foreground",
+            m === 0 && "bg-warning text-warning-foreground",
+            m === -1 && "bg-muted-foreground text-background",
           )}
         >
-          {m === true && <Check className="size-[70%]" strokeWidth={3} />}
-          {m === false && <X className="size-[70%]" strokeWidth={3} />}
+          {m === undefined ? "" : m > 0 ? `+${m}` : m < 0 ? "−1" : "0"}
         </span>
       ))}
     </div>

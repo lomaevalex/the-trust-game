@@ -40,8 +40,8 @@ describe("rules", () => {
     if (m.a === 0) m.ca = "D";
     else m.cb = "D";
     tick(room, now + 2000);
-    expect(room.players[0].marks).toEqual([false]);
-    expect(room.players[1].marks).toEqual([true]);
+    expect(room.players[0].marks).toEqual([3]);
+    expect(room.players[1].marks).toEqual([-1]);
   });
 });
 
@@ -165,7 +165,7 @@ describe("single-player launch and paced simulation", () => {
     startGame(room, 0);
     const match = [...room.matches.values()][0];
     expect(match.b).toBe(HOUSE);
-    expect(playerView(room, 0, 0).match?.oppName).toBe("Copycat (бот)");
+    expect(playerView(room, 0, 0).match?.oppName).not.toMatch(/Copycat|бот/i);
     playerMove(room, 0, "C", 0);
     expect(room.players[0].total).toBe(0);
     tick(room, 2000);
@@ -222,5 +222,22 @@ describe("single-player launch and paced simulation", () => {
     view = hostView(room, 60_000);
     expect(view.movesGame[0]).toBe(4);
     expect(cooperationPercent(view.coopGame[0], view.movesGame[0])).toBe(75);
+  });
+});
+
+import { botMove as _bm, botName as _bn, FIRST_NAMES, LAST_NAMES } from "@/lib/game";
+describe("sly bot and masked names", () => {
+  it("sly copies then cheats on the last turn", () => {
+    const r = { seed: 1 };
+    expect(_bm("sly", [], [], r)).toBe("C");
+    expect(_bm("sly", ["C"], ["D"], r)).toBe("D");
+    const nine = Array(9).fill("C");
+    expect(_bm("sly", nine, nine, r)).toBe("D");
+  });
+  it("40 first and last names, bot name has no strategy", () => {
+    expect(FIRST_NAMES.length).toBe(40);
+    expect(LAST_NAMES.length).toBe(40);
+    const n = _bn({ seed: 5 });
+    expect(n.split(" ").length).toBe(2);
   });
 });
