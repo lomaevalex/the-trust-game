@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { GAMES, STAGES, type FinalStats, type LastTurn, type Move, type PlayerView } from "@/lib/game";
 import { Countdown, Legend, RepStrip, TurnRow } from "./bits";
 import { cn } from "@/lib/utils";
-import { archCoop } from "@/lib/architects";
+import { archCheat, archCoop } from "@/lib/architects";
 
 export function RulesDialog({ stage = 1 }: { stage?: number }) {
   return (
@@ -195,7 +195,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                       {view.theme === "architects" ? archCoop(view.game, view.match.turn, view.name) : "Сотрудничать"}
                     </Button>
                     <Button size="lg" variant="outline" disabled={busy || !!reveal || view.match.waiting} className="h-14 border-destructive/50 text-base text-destructive hover:bg-destructive/10" onClick={() => act(() => onMove("D"))}>
-                      Обмануть
+                      {view.theme === "architects" ? archCheat(view.game, view.match.turn, view.name) : "Обмануть"}
                     </Button>
                   </div>
                 </div>
