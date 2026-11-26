@@ -180,6 +180,7 @@ export interface Room {
   createdAt: number;
   lastActiveAt: number;
   blocks: number;
+  theme?: "architects";
 }
 
 // ---------- PRNG ----------
@@ -597,6 +598,7 @@ export interface LastTurn {
   po: number;
 }
 export interface PlayerView {
+  theme?: "architects";
   phase: Phase;
   game: number;
   now: number;
@@ -753,6 +755,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
     }
   }
   return {
+    ...(room.theme ? { theme: room.theme } : {}),
     phase: room.phase,
     game: room.game,
     now,

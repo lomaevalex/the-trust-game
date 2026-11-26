@@ -22,7 +22,7 @@ import { cooperationPercent, BLOCKS, GAMES, MAX_PLAYERS, STAGES, type HostView }
 const BLOCK_COLORS = Array.from({ length: 6 }, (_, i) => `var(--block-${i + 1})`);
 const tip = { background: "var(--popover)", border: "1px solid var(--border)", fontSize: 12 };
 
-export function HostScreen({ sessionKey = "trust", title = "Эволюция доверия", blockControl = false }: { sessionKey?: string; title?: string; blockControl?: boolean }) {
+export function HostScreen({ sessionKey = "trust", title = "Эволюция доверия", blockControl = false, theme }: { sessionKey?: string; title?: string; blockControl?: boolean; theme?: "architects" }) {
   const [code, setCode] = useState<string | null>(null);
   const [host, setHost] = useState<string | null>(null);
   const [view, setView] = useState<HostView | null>(null);
@@ -35,14 +35,14 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
 
   const create = useCallback(async () => {
     setInvalid(null);
-    const r = await apiPost<{ room: string; hostToken: string }>({ action: "create" });
+    const r = await apiPost<{ room: string; hostToken: string }>({ action: "create", ...(theme ? { theme } : {}) });
     localStorage.setItem(`${sessionKey}-host-${r.room}`, r.hostToken);
     localStorage.setItem(`${sessionKey}-active-host`, r.room);
     ver.current = -1;
     setView(null);
     setCode(r.room);
     setHost(r.hostToken);
-  }, [sessionKey]);
+  }, [sessionKey, theme]);
 
   useEffect(() => {
     const active = localStorage.getItem(`${sessionKey}-active-host`);

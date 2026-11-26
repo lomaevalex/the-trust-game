@@ -16,5 +16,5 @@ export const Route = createFileRoute("/architects")({
 });
 
 function Architects() {
-  return <HostScreen sessionKey="trust-architects" title="Игра для архитекторов" />;
+  return <HostScreen sessionKey="trust-architects" title="Игра для архитекторов" theme="architects" />;
 }

@@ -28,6 +28,7 @@ const Body = z.object({
   kind: z.enum(["move", "accept"]).optional(),
   move: z.enum(["C", "D"]).optional(),
   yes: z.boolean().optional(),
+  theme: z.enum(["architects"]).optional(),
   count: z.number().int().min(1).max(6).optional(),
 });
 
@@ -60,6 +61,7 @@ export const Route = createFileRoute("/api/room")({
         }
         if (body.action === "create") {
           const r = newRoom(now);
+          if (body.theme) r.theme = body.theme;
           return json({ room: r.code, hostToken: r.hostToken, phase: r.phase, version: r.version });
         }
         const room = getRoom(body.room ?? null, now);

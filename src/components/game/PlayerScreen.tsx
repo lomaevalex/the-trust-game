@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { GAMES, STAGES, type FinalStats, type LastTurn, type Move, type PlayerView } from "@/lib/game";
 import { Countdown, Legend, RepStrip, TurnRow } from "./bits";
 import { cn } from "@/lib/utils";
+import { archCoop } from "@/lib/architects";
 
 export function RulesDialog({ stage = 1 }: { stage?: number }) {
   return (
@@ -191,7 +192,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                   </div>
                   <div className="mt-3 grid grid-cols-1 gap-3">
                     <Button size="lg" disabled={busy || !!reveal || view.match.waiting} className="h-14 bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => act(() => onMove("C"))}>
-                      Сотрудничать
+                      {view.theme === "architects" ? archCoop(view.game, view.match.turn, view.name) : "Сотрудничать"}
                     </Button>
                     <Button size="lg" variant="outline" disabled={busy || !!reveal || view.match.waiting} className="h-14 border-destructive/50 text-base text-destructive hover:bg-destructive/10" onClick={() => act(() => onMove("D"))}>
                       Обмануть
