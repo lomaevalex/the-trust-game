@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContaine
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { GAMES, STAGES, type FinalStats, type LastTurn, type Move, type PlayerView } from "@/lib/game";
-import { Countdown, Legend, RepStrip, TurnRow } from "./bits";
+import { Countdown, Legend, RepStrip, TurnRow, Leaderboard } from "./bits";
 import { cn } from "@/lib/utils";
 import { archCheat, archCoop } from "@/lib/architects";
 
@@ -318,6 +318,7 @@ function Final({ f, name, total, action }: { f: FinalStats; name: string; total:
         <Stat label="Место среди всех" value={`${f.rankAll} / ${f.totalPlayers}`} />
       </div>
       <BlockRating f={f} />
+      <Leaderboard rows={f.leaderboard} meId={f.leaderboard.find((r) => r.name === name)?.id} />
       <ChartCard title="Ваши баллы по играм">
         <LineChart data={personal}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />

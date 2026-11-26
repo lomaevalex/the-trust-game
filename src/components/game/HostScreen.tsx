@@ -1,3 +1,4 @@
+import { Leaderboard } from "./bits";
 import { ChevronDown, ChevronUp, Maximize2, Minimize2, Loader2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
@@ -232,6 +233,9 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
               <p className="font-mono text-2xl font-bold text-success">{f.craftiest.total}</p>
             </div>
           )}
+          <div className="mt-8 max-w-2xl">
+            <Leaderboard rows={f.leaderboard} />
+          </div>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {f.blocks.map((b, i) => (
               <div key={i} className={`rounded-xl border bg-card p-3 ${i === f.winnerBlock ? "border-success" : "border-input"}`}>

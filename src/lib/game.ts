@@ -638,6 +638,16 @@ export interface FinalStats {
   winnerBlock: number;
   inTop3: boolean;
   isCraftiest: boolean;
+  leaderboard: LeaderRow[];
+}
+
+export interface LeaderRow { id: number; name: string; block: number; total: number }
+
+export function leaderboard(room: Room, n = 20): LeaderRow[] {
+  return [...room.players]
+    .sort((a, b) => b.total - a.total || a.id - b.id)
+    .slice(0, n)
+    .map((p) => ({ id: p.id, name: p.name, block: p.block, total: p.total }));
 }
 
 export function histogram(values: number[], bins: number, mark?: number, range?: [number, number]) {
@@ -710,6 +720,7 @@ function finalFor(room: Room, p: Player): FinalStats {
     winnerBlock: wb,
     inTop3: blockTop3(room, wb).some((x) => x.id === p.id),
     isCraftiest: craftiestPlayer(room)?.id === p.id,
+    leaderboard: leaderboard(room),
   };
 }
 
@@ -801,6 +812,7 @@ export interface HostView {
     top3: { name: string; total: number }[];
     craftiest: { name: string; total: number } | null;
     blocks: { total: number; hist: { label: string; count: number; mine: boolean }[] }[];
+    leaderboard: LeaderRow[];
   };
 }
 
@@ -818,6 +830,7 @@ export function hostView(room: Room, now: number): HostView {
         const p = craftiestPlayer(room);
         return p ? { name: p.name, total: p.total } : null;
       })(),
+      leaderboard: leaderboard(room),
       blocks: totals.map((total, b) => ({
         total,
         hist: histogram(
