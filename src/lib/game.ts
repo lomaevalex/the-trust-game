@@ -639,6 +639,7 @@ export interface FinalStats {
   inTop3: boolean;
   isCraftiest: boolean;
   leaderboard: LeaderRow[];
+  myRank: (LeaderRow & { rank: number })[];
 }
 
 export interface LeaderRow { id: number; name: string; block: number; total: number }
@@ -648,6 +649,15 @@ export function leaderboard(room: Room, n = 20): LeaderRow[] {
     .sort((a, b) => b.total - a.total || a.id - b.id)
     .slice(0, n)
     .map((p) => ({ id: p.id, name: p.name, block: p.block, total: p.total }));
+}
+
+/** Player's place with neighbours (3 rows); empty when player is within top n. */
+export function rankWindow(room: Room, pid: number, n = 20): (LeaderRow & { rank: number })[] {
+  const all = [...room.players].sort((a, b) => b.total - a.total || a.id - b.id);
+  const i = all.findIndex((p) => p.id === pid);
+  if (i < n) return [];
+  const start = Math.max(0, Math.min(i - 1, all.length - 3));
+  return all.slice(start, start + 3).map((p, k) => ({ id: p.id, name: p.name, block: p.block, total: p.total, rank: start + k + 1 }));
 }
 
 export function histogram(values: number[], bins: number, mark?: number, range?: [number, number]) {
@@ -721,6 +731,7 @@ function finalFor(room: Room, p: Player): FinalStats {
     inTop3: blockTop3(room, wb).some((x) => x.id === p.id),
     isCraftiest: craftiestPlayer(room)?.id === p.id,
     leaderboard: leaderboard(room),
+    myRank: rankWindow(room, p.id),
   };
 }
 

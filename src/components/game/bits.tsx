@@ -106,3 +106,25 @@ export function Leaderboard({ rows, meId }: { rows: { id: number; name: string; 
     </div>
   );
 }
+
+export function MyRank({ rows, meId }: { rows: { id: number; name: string; block: number; total: number; rank: number }[]; meId: number }) {
+  if (!rows.length) return null;
+  return (
+    <>
+      <p className="text-center font-mono text-muted-foreground">···</p>
+      <div className="rounded-xl border border-input bg-card p-3">
+        <p className="mb-2 text-sm font-semibold">Ваше место в рейтинге</p>
+        <div className="space-y-0.5">
+          {rows.map((r) => (
+            <div key={r.id} className={"flex items-center gap-2 rounded-md px-2 py-1 text-sm" + (r.id === meId ? " bg-accent font-semibold" : "")}>
+              <span className="w-8 font-mono tabular-nums text-muted-foreground">{r.rank}</span>
+              <span className="min-w-0 flex-1 truncate">{r.name}{r.id === meId ? " (вы)" : ""}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">Блок {r.block + 1}</span>
+              <span className="w-12 shrink-0 text-right font-mono tabular-nums">{r.total}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
