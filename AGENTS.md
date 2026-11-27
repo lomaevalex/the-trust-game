@@ -38,3 +38,5 @@ use the editor.
 - Track resolved participant decisions per game in the shared engine for cooperation percentages; exclude house bots and timeout placeholders to match participant scoring.
 - Pace bot matches through engine timestamps in both modes; never fast-forward unplayed bot turns at game end, preserving realistic timing.
 - Host modes share `HostScreen` with distinct session-key prefixes, so identical gameplay stays in sync without restoring another mode's room.
+
+- Resolve mode-specific schedules and stage rules through `gamesFor` and `stagesFor` in the shared engine; engine deadlines, finalization, rules, and charts must use the same schedule.

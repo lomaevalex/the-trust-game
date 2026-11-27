@@ -90,6 +90,30 @@ export const STAGES: Record<number, { title: string; text: string[] }> = {
   },
 };
 
+export type GameTheme = "architects" | undefined;
+
+const ARCHITECT_GAMES: GameCfg[] = GAMES.slice(0, 7).map((game) =>
+  game.stage === 4 ? { ...game, dur: 120 } : game,
+);
+const ARCHITECT_STAGES: typeof STAGES = {
+  ...STAGES,
+  4: {
+    ...STAGES[4],
+    text: STAGES[4].text.map((text, i) => i === 2
+      ? "Формат раундов: Игры 6 и 7 проходят по правилам выбора партнёра, длительность каждой — 2 минуты."
+      : text),
+  },
+};
+
+/** Mode-specific schedule shared by the engine and all game screens. */
+export function gamesFor(theme?: GameTheme): GameCfg[] {
+  return theme === "architects" ? ARCHITECT_GAMES : GAMES;
+}
+
+export function stagesFor(theme?: GameTheme): typeof STAGES {
+  return theme === "architects" ? ARCHITECT_STAGES : STAGES;
+}
+
 /** I-perspective outcome: "cd" = I cooperated, they cheated. */
 export type Outcome = "cc" | "cd" | "dc" | "dd" | "none";
 export interface Turn {
@@ -271,12 +295,12 @@ export function addPlayer(room: Room, name: string, token: string, bot: Arch | n
     bot,
     block: room.phase === "lobby" ? 0 : smallestBlock(room),
     total: 0,
-    gameScores: new Array(GAMES.length).fill(0),
+    gameScores: new Array(gamesFor(room.theme).length).fill(0),
     hist: [],
     marks: [],
     matchId: null,
     propId: null,
-    done: room.phase === "playing" && GAMES[room.game].kind !== "choice",
+    done: room.phase === "playing" && gamesFor(room.theme)[room.game].kind !== "choice",
     poolSince: now,
   };
   // late joiner in a fixed-pair game: record empty turns at game end via done flag
@@ -397,7 +421,7 @@ function stepMatch(room: Room, m: Match, now: number) {
 }
 
 export function startGame(room: Room, now: number) {
-  const cfg = GAMES[room.game];
+  const cfg = gamesFor(room.theme)[room.game];
   room.matches.clear();
   room.props.clear();
   room.declined.clear();
@@ -537,7 +561,7 @@ export function endGame(room: Room, now: number) {
   room.props.clear();
   room.blockGame[room.game] = blockTotals(room);
   snapshot(room, now);
-  if (room.game >= GAMES.length - 1) room.phase = "finished";
+  if (room.game >= gamesFor(room.theme).length - 1) room.phase = "finished";
   else {
     room.phase = "brief";
     room.game++;
@@ -554,7 +578,7 @@ export function finishRoom(room: Room, now: number) {
 export function tick(room: Room, now: number) {
   if (room.phase !== "playing") return;
   for (const m of [...room.matches.values()]) stepMatch(room, m, now);
-  if (GAMES[room.game].kind === "choice") {
+  if (gamesFor(room.theme)[room.game].kind === "choice") {
     for (const pr of [...room.props.values()]) settleProposal(room, pr, now);
     if (now - room.lastMatchAt >= 1000) {
       room.lastMatchAt = now;
@@ -737,7 +761,7 @@ function finalFor(room: Room, p: Player): FinalStats {
 
 export function playerView(room: Room, pid: number, now: number): PlayerView {
   const p = room.players[pid];
-  const cfg = GAMES[room.game];
+  const cfg = gamesFor(room.theme)[room.game];
   const lastT = (() => {
     const own = p.hist.filter((h) => h.g === room.game);
     return own;
@@ -801,6 +825,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
 }
 
 export interface HostView {
+  theme?: "architects";
   code: string;
   blocks: number;
   phase: Phase;
@@ -854,6 +879,7 @@ export function hostView(room: Room, now: number): HostView {
     };
   }
   return {
+    ...(room.theme ? { theme: room.theme } : {}),
     code: room.code,
     blocks: room.blocks,
     phase: room.phase,

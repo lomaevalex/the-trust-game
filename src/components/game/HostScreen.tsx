@@ -18,7 +18,7 @@ import {
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { Countdown } from "@/components/game/bits";
 import { ApiError, apiGet, apiPost, jitter, nextDelay } from "@/lib/api";
-import { cooperationPercent, BLOCKS, GAMES, MAX_PLAYERS, STAGES, type HostView } from "@/lib/game";
+import { cooperationPercent, BLOCKS, gamesFor, stagesFor, MAX_PLAYERS, type HostView } from "@/lib/game";
 
 const BLOCK_COLORS = Array.from({ length: 6 }, (_, i) => `var(--block-${i + 1})`);
 const tip = { background: "var(--popover)", border: "1px solid var(--border)", fontSize: 12 };
@@ -139,7 +139,9 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const link = `${origin}/play?room=${view.code}`;
   const total = view.humans.length + view.bots;
-  const cfg = GAMES[view.game];
+  const games = gamesFor(view.theme);
+  const stages = stagesFor(view.theme);
+  const cfg = games[view.game];
 
   const header = (right: React.ReactNode) => (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -272,7 +274,7 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
     max: s.q[6],
   }));
   const blocks = view.snaps.map((s) => ({ t: s.t, ...Object.fromEntries(s.blocks.map((v, i) => [`b${i + 1}`, v])) }));
-  const coop = GAMES.map((g, i) => ({
+  const coop = games.map((g, i) => ({
     g: `И${g.n}`,
     v: cooperationPercent(view.coopGame[i] ?? 0, view.movesGame[i] ?? 0),
   }));
@@ -309,9 +311,9 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
 
         <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">{STAGES[cfg.stage].title}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">{stages[cfg.stage].title}</p>
             <h1 className="mt-1 text-3xl font-bold">
-              {view.phase === "brief" ? `Пауза перед игрой ${cfg.n}` : `Игра ${cfg.n} из 9`}
+              {view.phase === "brief" ? `Пауза перед игрой ${cfg.n}` : `Игра ${cfg.n} из ${games.length}`}
             </h1>
           </div>
           {view.phase === "playing" && (
@@ -324,9 +326,9 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
           )}
         </div>
 
-        {view.phase === "brief" && (game0NewStage(view.game)) && (
+        {view.phase === "brief" && (view.game === 0 || games[view.game - 1].stage !== cfg.stage) && (
           <ul className="mt-4 grid gap-2 md:grid-cols-2">
-            {STAGES[cfg.stage].text.map((t) => (
+            {stages[cfg.stage].text.map((t) => (
               <li key={t} className="rounded-lg border border-input bg-card p-3 text-lg">
                 {t}
               </li>
@@ -374,10 +376,6 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
       </div>
     </main>
   );
-}
-
-function game0NewStage(g: number) {
-  return g === 0 || GAMES[g - 1].stage !== GAMES[g].stage;
 }
 
 function Panel({ title, children }: { title: string; children: ReactElement }) {

@@ -3,12 +3,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { GAMES, STAGES, type FinalStats, type LastTurn, type Move, type PlayerView } from "@/lib/game";
+import { gamesFor, stagesFor, type GameTheme, type FinalStats, type LastTurn, type Move, type PlayerView } from "@/lib/game";
 import { Countdown, Legend, RepStrip, TurnRow, Leaderboard, MyRank } from "./bits";
 import { cn } from "@/lib/utils";
 import { archCheat, archCoop } from "@/lib/architects";
 
-export function RulesDialog({ stage = 1 }: { stage?: number }) {
+export function RulesDialog({ stage = 1, theme }: { stage?: number; theme?: GameTheme }) {
+  const stages = stagesFor(theme);
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -23,9 +24,9 @@ export function RulesDialog({ stage = 1 }: { stage?: number }) {
         <div className="space-y-4 text-sm">
           {[1, 2, 3, 4].filter((s) => s <= stage).map((s) => (
             <div key={s}>
-              <p className="font-semibold">{STAGES[s].title}</p>
+              <p className="font-semibold">{stages[s].title}</p>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
-                {STAGES[s].text.map((t) => (
+                {stages[s].text.map((t) => (
                   <li key={t}>{t}</li>
                 ))}
               </ul>
@@ -101,7 +102,9 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
 
   useEffect(() => setBusy(false), [view?.match?.turn, view?.status, view?.proposal?.myAcc, view?.proposal?.id]);
 
-  const cfg = view ? GAMES[view.game] : GAMES[0];
+  const games = gamesFor(view?.theme);
+  const stages = stagesFor(view?.theme);
+  const cfg = games[view?.game ?? 0];
   const act = (fn: () => void) => {
     setBusy(true);
     fn();
@@ -129,15 +132,15 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
         ) : view.phase === "finished" && view.final ? (
           <Final f={view.final} name={view.name} total={view.total} action={finalAction} />
         ) : view.phase === "brief" ? (
-          <Brief game={view.game} total={view.total} block={view.block} action={briefAction} />
+          <Brief theme={view.theme} game={view.game} total={view.total} block={view.block} action={briefAction} />
         ) : (
           <>
             <div className="mt-4 rounded-xl border border-input bg-card p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-semibold leading-tight">{STAGES[cfg.stage].title}</p>
+                  <p className="font-semibold leading-tight">{stages[cfg.stage].title}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Игра {cfg.n}/9 · За эту игру <span className="font-mono font-bold text-foreground">{view.gameScore}</span>
+                    Игра {cfg.n}/{games.length} · За эту игру <span className="font-mono font-bold text-foreground">{view.gameScore}</span>
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -261,14 +264,16 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
   );
 }
 
-function Brief({ game, total, block, action }: { game: number; total: number; block: number | null; action?: ReactNode }) {
-  const cfg = GAMES[game];
-  const newStage = game === 0 || GAMES[game - 1].stage !== cfg.stage;
-  const st = STAGES[cfg.stage];
+function Brief({ game, total, block, action, theme }: { game: number; total: number; block: number | null; action?: ReactNode; theme?: GameTheme }) {
+  const games = gamesFor(theme);
+  const stages = stagesFor(theme);
+  const cfg = games[game];
+  const newStage = game === 0 || games[game - 1].stage !== cfg.stage;
+  const st = stages[cfg.stage];
   return (
     <div className="mt-6">
       <div className="mb-5 flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">Игра {cfg.n} из 9</p>
+        <p className="text-xs text-muted-foreground">Игра {cfg.n} из {games.length}</p>
         <div className="shrink-0 text-right">
           <div className="font-mono text-3xl font-bold leading-none tabular-nums">{total}</div>
           <div className="mt-1 text-xs text-muted-foreground">ваши баллы</div>
@@ -291,7 +296,7 @@ function Brief({ game, total, block, action }: { game: number; total: number; bl
         <h1 className="text-2xl font-bold">Перерыв</h1>
       )}
       <p className="mt-4 text-sm text-muted-foreground">
-        Следующая: игра {cfg.n} из 9 · {cfg.dur === 120 ? "2 минуты" : "1 минута"}.
+        Следующая: игра {cfg.n} из {games.length} · {cfg.dur === 120 ? "2 минуты" : "1 минута"}.
       </p>
       {action ? <div className="mt-6">{action}</div> : <p className="mt-6 text-sm text-muted-foreground">Ждём, когда ведущий запустит игру.</p>}
     </div>
@@ -302,7 +307,7 @@ function Final({ f, name, total, action }: { f: FinalStats; name: string; total:
   let acc = 0;
   const personal = f.gameScores.map((s, i) => ({ g: `И${i + 1}`, v: (acc += s) }));
   const block = f.blockGame.map((v, i) => ({ g: `И${i + 1}`, v }));
-  const byGame = GAMES.map((g, i) => f.hist.filter((h) => h.g === i));
+  const byGame = f.gameScores.map((_, i) => f.hist.filter((h) => h.g === i));
   return (
     <div className="mt-6 space-y-5">
       <div>

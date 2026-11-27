@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPlayer, botMove, cooperationPercent, craftiestPlayer, createRoom, endGame, fillBots, hostView, HOUSE, payoff, playerAccept, playerMove, playerView, startGame, startRoom, tick } from "@/lib/game";
+import { addPlayer, gamesFor, botMove, cooperationPercent, craftiestPlayer, createRoom, endGame, fillBots, hostView, HOUSE, payoff, playerAccept, playerMove, playerView, startGame, startRoom, tick } from "@/lib/game";
 
 describe("rules", () => {
   it("payoffs", () => {
@@ -250,5 +250,57 @@ describe("host block count", async () => {
     setBlocks(room, 3);
     startRoom(room);
     expect(new Set(room.players.map((p) => p.block)).size).toBe(3);
+  });
+});
+
+
+describe("architects stage four schedule", () => {
+  function roomFor(theme?: "architects") {
+    const room = createRoom("SCHEDULE", "h", 7, 0);
+    if (theme) room.theme = theme;
+    addPlayer(room, "A", "a", null, 0);
+    startRoom(room);
+    return room;
+  }
+
+  it("has only games six and seven in stage four", () => {
+    expect(gamesFor("architects").filter((g) => g.stage === 4).map((g) => g.n)).toEqual([6, 7]);
+    const room = roomFor("architects");
+    for (let game = 0; game < 7; game++) {
+      expect(room.game).toBe(game);
+      startGame(room, game * 200_000);
+      endGame(room, game * 200_000 + 120_000);
+      expect(room.phase).toBe(game === 6 ? "finished" : "brief");
+    }
+    const final = playerView(room, 0, 2_000_000).final;
+    expect(final?.gameScores).toHaveLength(7);
+    expect(final?.hist).toHaveLength(70);
+    expect(final?.blockGame).toHaveLength(7);
+  });
+
+  it("gives games six and seven two minutes, like games four and five", () => {
+    const room = roomFor("architects");
+    for (const game of [3, 4, 5, 6]) {
+      room.game = game;
+      startGame(room, 1_000_000);
+      expect(room.endsAt - room.startedAt).toBe(120_000);
+      tick(room, 1_119_999);
+      expect(room.phase).toBe("playing");
+      tick(room, 1_120_000);
+      expect(room.phase).toBe(game === 6 ? "finished" : "brief");
+    }
+  });
+
+  it("preserves nine games and one-minute stage four for online and training", () => {
+    const room = roomFor();
+    expect(gamesFor()).toHaveLength(9);
+    expect(gamesFor().filter((g) => g.stage === 4).map((g) => [g.n, g.dur])).toEqual([[6, 60], [7, 60], [8, 60], [9, 60]]);
+    for (const game of [5, 6, 7, 8]) {
+      room.game = game;
+      startGame(room, 0);
+      expect(room.endsAt).toBe(60_000);
+      endGame(room, 60_000);
+      expect(room.phase).toBe(game === 8 ? "finished" : "brief");
+    }
   });
 });

@@ -25,14 +25,14 @@ export const Route = createFileRoute("/play")({
 
 type Resp = PlayerView & { known: boolean; version: number };
 
-function Top({ stage = 1 }: { stage?: number }) {
+function Top({ stage = 1, theme }: { stage?: number; theme?: "architects" | undefined }) {
   return (
     <div className="flex items-center justify-between">
       <a href="/" className="text-xs text-muted-foreground hover:text-foreground">
         ← На главную
       </a>
       <div className="flex items-center gap-1">
-        <RulesDialog stage={stage} />
+        <RulesDialog stage={stage} theme={theme} />
         <ThemeSwitcher />
       </div>
     </div>
@@ -187,7 +187,7 @@ function Play() {
       offline={offline}
       onMove={(m: Move) => report({ kind: "move", move: m })}
       onAccept={(yes) => report({ kind: "accept", yes })}
-      top={<Top stage={view && view.phase !== "lobby" ? GAMES[view.game].stage : 1} />}
+      top={<Top theme={view?.theme} stage={view && view.phase !== "lobby" ? GAMES[view.game].stage : 1} />}
       finalAction={
         <Button variant="outline" className="w-full" asChild>
           <a href="/">← На главную</a>
