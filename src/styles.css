@@ -190,14 +190,11 @@
 }
 
 @keyframes coin-slide {
-  0% { transform: translateX(-65px) rotateY(0deg) rotateZ(-18deg); opacity: 0; }
-  30% { transform: translateX(-32px) rotateY(240deg) rotateZ(10deg); opacity: 1; }
-  60% { transform: translateX(5px) rotateY(540deg) rotateZ(-8deg); }
-  78% { transform: translateX(-3px) rotateY(680deg) rotateZ(5deg); }
-  90% { transform: translateX(1px) rotateY(720deg) rotateZ(-2deg); }
-  100% { transform: translateX(0) rotateY(720deg) rotateZ(0deg); opacity: 1; }
+  from { transform: perspective(300px) translateX(-56px) rotateY(-360deg) scale(0.85); opacity: 0; }
+  40% { opacity: 1; }
+  to { transform: perspective(300px) translateX(0) rotateY(0deg) scale(1); opacity: 1; }
 }
-@utility animate-coin-slide { animation: coin-slide 1s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+@utility animate-coin-slide { animation: coin-slide 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; will-change: transform, opacity; backface-visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .animate-coin-slide { animation: none; }
 }

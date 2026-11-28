@@ -253,10 +253,12 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
               )}
             </div>
             )}
+            {view.game >= 1 && (
             <div className="mt-4 rounded-xl border border-input bg-card p-4">
               <p className="mb-1 text-xs text-muted-foreground">Ваша репутация</p>
               <RepStrip marks={view.myRep ?? []} />
             </div>
+            )}
           </>
         )}
       </div>
