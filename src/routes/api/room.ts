@@ -14,7 +14,7 @@ import {
   startGame,
   startRoom,
 } from "@/lib/game";
-import { getRoom, newRoom, rooms } from "@/lib/rooms.server";
+import { getRoom, newRoom, persistFinished, rooms } from "@/lib/rooms.server";
 
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "cache-control": "no-store" } });
@@ -30,6 +30,7 @@ const Body = z.object({
   yes: z.boolean().optional(),
   theme: z.enum(["architects"]).optional(),
   count: z.number().int().min(1).max(6).optional(),
+  proposalId: z.number().int().optional(),
 });
 
 export const Route = createFileRoute("/api/room")({
@@ -75,7 +76,7 @@ export const Route = createFileRoute("/api/room")({
             return json({ token: p.token, phase: room.phase, version: room.version, reconnected: true });
           }
           if (room.players.length >= MAX_PLAYERS) return json({ error: "full" }, 409);
-          if (room.phase === "finished") return json({ error: "finished" }, 409);
+          if (room.phase !== "lobby") return json({ error: "started" }, 409);
           const p = addPlayer(room, body.name, crypto.randomUUID(), null, now);
           return json({ token: p.token, phase: room.phase, version: room.version });
         }
@@ -84,7 +85,8 @@ export const Route = createFileRoute("/api/room")({
           const pid = body.token ? room.byToken.get(body.token) : undefined;
           if (pid === undefined) return json({ error: "unknown_player" }, 403);
           if (body.kind === "move" && body.move) playerMove(room, pid, body.move, now);
-          if (body.kind === "accept" && typeof body.yes === "boolean") playerAccept(room, pid, body.yes, now);
+          if (body.kind === "accept" && typeof body.yes === "boolean") playerAccept(room, pid, body.yes, now, body.proposalId);
+          persistFinished(room, now);
           const view = playerView(room, pid, now);
           return json({ ...view, version: room.version, known: true });
         }
@@ -104,15 +106,17 @@ export const Route = createFileRoute("/api/room")({
             finishRoom(room, now);
             break;
           case "blocks":
+            if (room.theme === "architects") return json({ error: "forbidden" }, 403);
             if (body.count) setBlocks(room, body.count);
             break;
           case "fill":
-            fillBots(room, MAX_PLAYERS, now);
+            if (room.phase === "lobby") fillBots(room, MAX_PLAYERS, now);
             break;
           case "delete":
             rooms().delete(room.code);
             return json({ deleted: true });
         }
+        persistFinished(room, now);
         return json({ phase: room.phase, version: room.version });
       },
     },

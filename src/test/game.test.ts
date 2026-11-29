@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPlayer, gamesFor, botMove, cooperationPercent, craftiestPlayer, createRoom, endGame, fillBots, hostView, HOUSE, payoff, playerAccept, playerMove, playerView, startGame, startRoom, tick } from "@/lib/game";
+import { addPlayer, gamesFor, botMove, cooperationPercent, craftiestPlayers, createRoom, endGame, fillBots, hostView, HOUSE, payoff, playerAccept, playerMove, playerView, startGame, startRoom, tick } from "@/lib/game";
 
 describe("rules", () => {
   it("payoffs", () => {
@@ -119,8 +119,8 @@ describe("final prizes and distributions", () => {
 
   it("awards Самый хитрый to the overall score leader from a losing block", () => {
     const room = resultRoom();
-    expect(craftiestPlayer(room)?.id).toBe(3);
-    expect(hostView(room, 0).final?.craftiest).toEqual({ name: "P3", total: 190 });
+    expect(craftiestPlayers(room).map((p) => p.id)).toEqual([3]);
+    expect(hostView(room, 0).final?.craftiest).toEqual([{ name: "P3", total: 190 }]);
     expect(playerView(room, 3, 0).final?.isCraftiest).toBe(true);
     expect(playerView(room, 3, 0).final?.inTop3).toBe(false);
   });
@@ -128,8 +128,8 @@ describe("final prizes and distributions", () => {
   it("does not duplicate the winning block's first place", () => {
     const room = resultRoom();
     room.players[0].total = 200;
-    expect(craftiestPlayer(room)).toBeNull();
-    expect(hostView(room, 0).final?.craftiest).toBeNull();
+    expect(craftiestPlayers(room)).toEqual([]);
+    expect(hostView(room, 0).final?.craftiest).toEqual([]);
   });
 
   it("uses ten identical global bins in every block and includes global extrema", () => {
@@ -144,7 +144,7 @@ describe("final prizes and distributions", () => {
     for (const block of final.blocks) expect(block.hist.map((h) => h.label)).toEqual(labels);
     expect(final.blocks[0].hist[0].count).toBe(1);
     expect(final.blocks[1].hist[9].count).toBe(1);
-    expect(final.blocks.map((b) => b.hist.reduce((sum, h) => sum + h.count, 0))).toEqual([3, 1, 0, 0, 0, 0]);
+    expect(final.blocks.map((b) => b.hist.reduce((sum, h) => sum + h.count, 0))).toEqual([3, 1]);
     expect(playerView(room, 3, 0).final?.histogram.map((h) => h.label)).toEqual(labels);
   });
 });

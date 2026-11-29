@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { PlayerScreen, RulesDialog } from "@/components/game/PlayerScreen";
 import { ApiError, apiGet, apiPost, jitter, nextDelay } from "@/lib/api";
-import { GAMES, type Move, type PlayerView } from "@/lib/game";
+import { gamesFor, type Move, type PlayerView } from "@/lib/game";
 
 export const Route = createFileRoute("/play")({
   validateSearch: z.object({ room: z.string().optional() }),
@@ -25,14 +25,14 @@ export const Route = createFileRoute("/play")({
 
 type Resp = PlayerView & { known: boolean; version: number };
 
-function Top({ stage = 1, theme }: { stage?: number; theme?: "architects" | undefined }) {
+function Top({ stage = 1, theme, blocks }: { stage?: number; theme?: "architects" | undefined; blocks?: number | undefined }) {
   return (
     <div className="flex items-center justify-between">
       <a href="/" className="text-xs text-muted-foreground hover:text-foreground">
         ← На главную
       </a>
       <div className="flex items-center gap-1">
-        <RulesDialog stage={stage} theme={theme} />
+        <RulesDialog stage={stage} theme={theme} blocks={blocks} />
         <ThemeSwitcher />
       </div>
     </div>
@@ -119,7 +119,7 @@ function Play() {
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setMissing(true);
       else if (e instanceof ApiError && e.code === "full") setErr("Комната заполнена (600 игроков).");
-      else if (e instanceof ApiError && e.code === "finished") setErr("Игра уже завершена.");
+      else if (e instanceof ApiError && e.code === "started") setErr("Игра уже началась.");
       else setErr("Не удалось подключиться. Попробуйте ещё раз.");
     }
   };
@@ -186,8 +186,8 @@ function Play() {
       offset={offset}
       offline={offline}
       onMove={(m: Move) => report({ kind: "move", move: m })}
-      onAccept={(yes) => report({ kind: "accept", yes })}
-      top={<Top theme={view?.theme} stage={view && view.phase !== "lobby" ? GAMES[view.game].stage : 1} />}
+      onAccept={(yes, proposalId) => report({ kind: "accept", yes, proposalId })}
+      top={<Top theme={view?.theme} blocks={view?.blocks} stage={view && view.phase !== "lobby" ? gamesFor(view.theme)[view.game]?.stage ?? 1 : 1} />}
       finalAction={
         <Button variant="outline" className="w-full" asChild>
           <a href="/">← На главную</a>

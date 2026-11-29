@@ -27,6 +27,10 @@ export const BLOCKS = 6;
 export const REP_LEN = 15;
 export const MAX_PLAYERS = 600;
 export const HOUSE = -1;
+export const PROPOSAL_TTL = 20_000;
+export const APP_VERSION = "v1.8";
+/** Reputation cell: points of a resolved turn, or "s" for a skipped turn (0 points, shown green). */
+export type Mark = number | "s";
 
 export function payoff(a: Move, b: Move): [number, number] {
   if (a === "C" && b === "C") return [2, 2];
@@ -67,7 +71,7 @@ export const STAGES: Record<number, { title: string; text: string[] }> = {
     title: "Этап 2. Репутация",
     text: [
       "Теперь вы видите репутацию соперника — сколько баллов он получил за последние ходы (справа — самые последние).",
-      "+3 (красный) — обманул сотрудничавшего, +2 (зелёный) — взаимное сотрудничество, 0 (жёлтый) — взаимный обман, −1 (серый) — его обманули.",
+      "+3 (красный) — обманул сотрудничавшего, +2 (зелёный) — взаимное сотрудничество, 0 (жёлтый) — взаимный обман, 0 (зелёный) — пропущенный ход, −1 (серый) — его обманули.",
       "Ваши ходы тоже формируют вашу репутацию.",
       "По таким правилам вы играете 2 игры. Игры 2 и 3 длятся 10 ходов, на каждую даётся 1 минута.",
     ],
@@ -84,7 +88,7 @@ export const STAGES: Record<number, { title: string; text: string[] }> = {
     title: "Этап 4. Блоки игроков",
     text: [
       "Раскрываем секрет: с самого начала все игроки были разделены на 6 скрытых блоков, и пары составлялись только внутри своего блока. Сумма баллов блока: равна сумме баллов всех его игроков.",
-      "Условие победы: побеждают ТОП-3 игрока из блока с максимальной суммой баллов — самые мудрые из самого сотрудничающего блока.",
+      "Условие победы: побеждает блок с максимальной суммой баллов, а при равенстве — все такие блоки. В каждом блоке-победителе награждаются ТОП-3 игрока — самые мудрые из самого сотрудничающего блока; при равных баллах призёров может быть больше трёх.",
       "Формат раундов: Игры 6–9 проходят по правилам выбора партнёра, длительность каждой — 1 минута.",
     ],
   },
@@ -110,8 +114,20 @@ export function gamesFor(theme?: GameTheme): GameCfg[] {
   return theme === "architects" ? ARCHITECT_GAMES : GAMES;
 }
 
-export function stagesFor(theme?: GameTheme): typeof STAGES {
-  return theme === "architects" ? ARCHITECT_STAGES : STAGES;
+/** "6 скрытых блоков", "2 скрытых блока", "1 скрытый блок". */
+export function blocksPhrase(n: number): string {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return `${n} скрытый блок`;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} скрытых блока`;
+  return `${n} скрытых блоков`;
+}
+
+export function stagesFor(theme?: GameTheme, blocks: number = BLOCKS): typeof STAGES {
+  const base = theme === "architects" ? ARCHITECT_STAGES : STAGES;
+  return {
+    ...base,
+    4: { ...base[4], text: base[4].text.map((t, i) => (i === 0 ? t.replace("6 скрытых блоков", blocksPhrase(blocks)) : t)) },
+  };
 }
 
 /** I-perspective outcome: "cd" = I cooperated, they cheated. */
@@ -132,7 +148,7 @@ export interface Player {
   total: number;
   gameScores: number[];
   hist: Turn[];
-  marks: number[]; // points earned per turn
+  marks: Mark[]; // points earned per turn, "s" = skipped
   matchId: number | null;
   propId: number | null;
   done: boolean;
@@ -148,12 +164,16 @@ export interface Match {
   cb: Move | null;
   ma: Move[];
   mb: Move[];
-  repA: number[];
-  repB: number[];
+  repA: Mark[];
+  repB: Mark[];
   revealUntil: number;
   nextBotAt: number;
   botbot: boolean;
   over: boolean;
+  /** when the current turn became answerable, and when each side answered */
+  turnAt: number;
+  atMoveA?: number;
+  atMoveB?: number;
 }
 
 export interface Proposal {
@@ -168,6 +188,44 @@ export interface Proposal {
   atB?: number;
   yesA?: boolean;
   yesB?: boolean;
+  /** reputation of each side as shown to the other at offer time */
+  repA: Mark[];
+  repB: Mark[];
+  decA?: number;
+  decB?: number;
+}
+
+export type Act = "C" | "D" | "skip";
+export type PartnerType = "human" | "bot";
+export interface TurnLog {
+  pid: number;
+  game: number;
+  turn: number;
+  partner: number | null;
+  partnerType: PartnerType | null;
+  partnerStrategy: Arch | null;
+  action: Act;
+  partnerAction: Act | null;
+  points: number;
+  partnerPoints: number;
+  partnerRep: Mark[];
+  scoreBefore: number;
+  decisionMs: number | null;
+  remainingMs: number;
+}
+export interface PropLog {
+  pid: number;
+  game: number;
+  proposalId: number;
+  offeredAtMs: number;
+  partner: number;
+  partnerType: PartnerType;
+  partnerStrategy: Arch | null;
+  partnerRep: Mark[];
+  decision: "accept" | "decline" | "timeout";
+  partnerDecision: "accept" | "decline" | "timeout";
+  paired: boolean;
+  decisionMs: number | null;
 }
 
 export interface Snap {
@@ -205,6 +263,10 @@ export interface Room {
   lastActiveAt: number;
   blocks: number;
   theme?: "architects";
+  eventId?: string;
+  logged?: boolean;
+  /** decisions of real (non-bot) players, for strategy research */
+  log: { turns: TurnLog[]; props: PropLog[] };
 }
 
 // ---------- PRNG ----------
@@ -274,6 +336,7 @@ export function createRoom(code: string, hostToken: string, seed: number, now: n
     createdAt: now,
     lastActiveAt: now,
     blocks: BLOCKS,
+    log: { turns: [], props: [] },
   };
 }
 
@@ -312,6 +375,7 @@ export function addPlayer(room: Room, name: string, token: string, bot: Arch | n
 }
 
 export function fillBots(room: Room, upTo: number, now: number) {
+  if (room.phase !== "lobby") return;
   let i = room.players.length;
   while (room.players.length < upTo) {
     const arch = ARCHS[Math.floor(rnd(room) * ARCHS.length)];
@@ -340,11 +404,14 @@ export function startRoom(room: Room) {
 const isBot = (room: Room, id: number) => id === HOUSE || room.players[id].bot !== null;
 const archOf = (room: Room, id: number): Arch => (id === HOUSE ? "copycat" : room.players[id].bot ?? "copycat");
 
-function repOf(room: Room, id: number): number[] {
+function repOf(room: Room, id: number): Mark[] {
   return id === HOUSE ? [] : room.players[id].marks.slice(-REP_LEN);
 }
 
 function beginTurn(room: Room, m: Match, now: number) {
+  m.turnAt = Math.max(now, m.revealUntil);
+  delete m.atMoveA;
+  delete m.atMoveB;
   m.ca = isBot(room, m.a) ? botMove(archOf(room, m.a), m.ma, m.mb, room) : null;
   m.cb = isBot(room, m.b) ? botMove(archOf(room, m.b), m.mb, m.ma, room) : null;
   m.nextBotAt = isBot(room, m.a) || isBot(room, m.b)
@@ -368,6 +435,7 @@ function createMatch(room: Room, a: number, b: number, now: number) {
     nextBotAt: 0,
     botbot: isBot(room, a) && isBot(room, b),
     over: false,
+    turnAt: now,
   };
   room.matches.set(m.id, m);
   room.players[a].matchId = m.id;
@@ -375,13 +443,46 @@ function createMatch(room: Room, a: number, b: number, now: number) {
   beginTurn(room, m, now);
 }
 
+function pushMark(pl: Player, mark: Mark) {
+  pl.marks.push(mark);
+  if (pl.marks.length > 40) pl.marks.splice(0, pl.marks.length - 40);
+}
+
+const isHuman = (room: Room, id: number) => id !== HOUSE && room.players[id].bot === null;
+const partnerInfo = (room: Room, id: number | null) =>
+  id === null
+    ? { partner: null, partnerType: null, partnerStrategy: null }
+    : { partner: id, partnerType: (isBot(room, id) ? "bot" : "human") as PartnerType, partnerStrategy: isBot(room, id) ? archOf(room, id) : null };
+
+/** Log one turn from a real player's perspective (side "a" or "b" of the match). */
+function logTurn(room: Room, m: Match, side: "a" | "b", action: Act, partnerAction: Act | null, points: number, partnerPoints: number, turn: number, now: number) {
+  const pid = side === "a" ? m.a : m.b;
+  if (!isHuman(room, pid)) return;
+  const opp = side === "a" ? m.b : m.a;
+  const hist = gamesFor(room.theme)[room.game].hist;
+  const at = side === "a" ? m.atMoveA : m.atMoveB;
+  room.log.turns.push({
+    pid,
+    game: room.game,
+    turn,
+    ...partnerInfo(room, opp),
+    action,
+    partnerAction,
+    points,
+    partnerPoints,
+    partnerRep: hist ? (side === "a" ? m.repB : m.repA).slice(-hist) : [],
+    scoreBefore: room.players[pid].total - points,
+    decisionMs: action === "skip" || at === undefined ? null : Math.max(0, at - m.turnAt),
+    remainingMs: Math.max(0, room.endsAt - (at ?? now)),
+  });
+}
+
 function record(room: Room, id: number, me: Move, opp: Move, p: number) {
   if (id === HOUSE) return;
   const pl = room.players[id];
   const o = (me === "C" ? (opp === "C" ? "cc" : "cd") : opp === "C" ? "dc" : "dd") as Outcome;
   pl.hist.push({ g: room.game, o, p });
-  pl.marks.push(p);
-  if (pl.marks.length > 40) pl.marks.splice(0, pl.marks.length - 40);
+  pushMark(pl, p);
   pl.total += p;
   pl.gameScores[room.game] += p;
 }
@@ -403,6 +504,8 @@ function resolveTurn(room: Room, m: Match, now: number) {
   const [pa, pb] = payoff(a, b);
   record(room, m.a, a, b, pa);
   record(room, m.b, b, a, pb);
+  logTurn(room, m, "a", a, b, pa, pb, m.turn, now);
+  logTurn(room, m, "b", b, a, pb, pa, m.turn, now);
   room.coopGame[room.game] = (room.coopGame[room.game] ?? 0) + (m.a !== HOUSE && a === "C" ? 1 : 0) + (m.b !== HOUSE && b === "C" ? 1 : 0);
   room.movesGame[room.game] = (room.movesGame[room.game] ?? 0) + Number(m.a !== HOUSE) + Number(m.b !== HOUSE);
   m.ma.push(a);
@@ -474,7 +577,11 @@ function matchmake(room: Room, now: number) {
       if (partner === -2) continue;
       used.add(a);
       used.add(partner);
-      const pr: Proposal = { id: room.nextId++, a, b: partner, accA: null, accB: null, created: now };
+      const hist = gamesFor(room.theme)[room.game].hist;
+      const pr: Proposal = {
+        id: room.nextId++, a, b: partner, accA: null, accB: null, created: now,
+        repA: repOf(room, a).slice(-hist), repB: repOf(room, partner).slice(-hist),
+      };
       if (pa.bot) {
         pr.atA = now + 5000 + rnd(room) * 5000;
         pr.yesA = rnd(room) < BOT_ACCEPT;
@@ -493,13 +600,39 @@ function matchmake(room: Room, now: number) {
 
 export const BOT_ACCEPT = 0.7;
 
+const decisionOf = (acc: boolean | null): PropLog["decision"] => (acc === true ? "accept" : acc === false ? "decline" : "timeout");
+
+function logProposal(room: Room, pr: Proposal, paired: boolean) {
+  for (const side of ["a", "b"] as const) {
+    const pid = side === "a" ? pr.a : pr.b;
+    if (!isHuman(room, pid)) continue;
+    const opp = side === "a" ? pr.b : pr.a;
+    const dec = side === "a" ? pr.decA : pr.decB;
+    room.log.props.push({
+      pid,
+      game: room.game,
+      proposalId: pr.id,
+      offeredAtMs: Math.max(0, pr.created - room.startedAt),
+      partner: opp,
+      partnerType: isBot(room, opp) ? "bot" : "human",
+      partnerStrategy: isBot(room, opp) ? archOf(room, opp) : null,
+      partnerRep: side === "a" ? pr.repB : pr.repA,
+      decision: decisionOf(side === "a" ? pr.accA : pr.accB),
+      partnerDecision: decisionOf(side === "a" ? pr.accB : pr.accA),
+      paired,
+      decisionMs: dec === undefined ? null : dec - pr.created,
+    });
+  }
+}
+
 function settleProposal(room: Room, pr: Proposal, now: number) {
   if (pr.accA === null && pr.atA !== undefined && now >= pr.atA) pr.accA = pr.yesA!;
   if (pr.accB === null && pr.atB !== undefined && now >= pr.atB) pr.accB = pr.yesB!;
-  const declined = pr.accA === false || pr.accB === false || now - pr.created > 20_000;
+  const declined = pr.accA === false || pr.accB === false || now - pr.created > PROPOSAL_TTL;
   const accepted = pr.accA === true && pr.accB === true;
   if (!declined && !accepted) return;
   room.props.delete(pr.id);
+  logProposal(room, pr, accepted && !declined);
   for (const id of [pr.a, pr.b]) {
     if (id === HOUSE) continue;
     room.players[id].propId = null;
@@ -536,6 +669,17 @@ export function blockTotals(room: Room): number[] {
   return b;
 }
 
+/** Ids of blocks that actually contain players, ascending. */
+export function usedBlocks(room: Room): number[] {
+  return [...new Set(room.players.map((p) => p.block))].sort((a, b) => a - b);
+}
+
+/** Dense ranking: equal values share a place, the next value takes the next place (1, 1, 2, 3). */
+export function denseRanks(values: number[]): number[] {
+  const distinct = [...new Set(values)].sort((a, b) => b - a);
+  return values.map((v) => distinct.indexOf(v) + 1);
+}
+
 export function endGame(room: Room, now: number) {
   if (room.phase !== "playing") return;
   for (const m of [...room.matches.values()]) {
@@ -544,20 +688,34 @@ export function endGame(room: Room, now: number) {
       [m.a, m.ca, m.cb],
       [m.b, m.cb, m.ca],
     ];
-    for (const [id, mine, theirs] of sides) {
-      if (id === HOUSE) continue;
+    // unfinished turns give both sides 0 and a green "skipped" reputation cell
+    sides.forEach(([id, mine, theirs], i) => {
+      if (id === HOUSE) return;
       const p = room.players[id];
-      if (mine === null) p.marks.push(0);
-      for (let t = m.turn; t < TURNS; t++) p.hist.push({ g: room.game, o: "dd", p: 0, t: 1 });
-    }
+      for (let t = m.turn; t < TURNS; t++) {
+        p.hist.push({ g: room.game, o: "dd", p: 0, t: 1 });
+        pushMark(p, "s");
+        const first = t === m.turn;
+        logTurn(room, m, i === 0 ? "a" : "b", first && mine ? mine : "skip", first && theirs ? theirs : "skip", 0, 0, t, now);
+      }
+    });
     finishMatch(room, m);
   }
   for (const p of room.players) {
     if (p.hist.filter((h) => h.g === room.game).length === 0)
-      for (let t = 0; t < TURNS; t++) p.hist.push({ g: room.game, o: "none", p: 0 });
+      for (let t = 0; t < TURNS; t++) {
+        p.hist.push({ g: room.game, o: "none", p: 0 });
+        pushMark(p, "s");
+        if (p.bot === null)
+          room.log.turns.push({
+            pid: p.id, game: room.game, turn: t, ...partnerInfo(room, null), action: "skip", partnerAction: null,
+            points: 0, partnerPoints: 0, partnerRep: [], scoreBefore: p.total, decisionMs: null, remainingMs: 0,
+          });
+      }
     p.done = true;
     p.propId = null;
   }
+  for (const pr of room.props.values()) logProposal(room, pr, false);
   room.props.clear();
   room.blockGame[room.game] = blockTotals(room);
   snapshot(room, now);
@@ -596,19 +754,34 @@ export function playerMove(room: Room, pid: number, move: Move, now: number) {
   if (p.matchId === null) return;
   const m = room.matches.get(p.matchId);
   if (!m) return;
-  if (m.a === pid && m.ca === null) m.ca = move;
-  else if (m.b === pid && m.cb === null) m.cb = move;
+  if (m.a === pid && m.ca === null) {
+    m.ca = move;
+    m.atMoveA = now;
+  } else if (m.b === pid && m.cb === null) {
+    m.cb = move;
+    m.atMoveB = now;
+  }
   room.version++;
   tick(room, now);
 }
 
-export function playerAccept(room: Room, pid: number, yes: boolean, now: number) {
+/** First answer is final; answers for another or an expired proposal are ignored. */
+export function playerAccept(room: Room, pid: number, yes: boolean, now: number, proposalId?: number) {
+  tick(room, now);
   const p = room.players[pid];
-  if (p.propId === null) return;
+  if (!p || p.propId === null) return;
+  if (proposalId !== undefined && proposalId !== p.propId) return;
   const pr = room.props.get(p.propId);
-  if (!pr) return;
-  if (pr.a === pid) pr.accA = yes;
-  else pr.accB = yes;
+  if (!pr || now - pr.created > PROPOSAL_TTL) return;
+  if (pr.a === pid) {
+    if (pr.accA !== null) return;
+    pr.accA = yes;
+    pr.decA = now;
+  } else {
+    if (pr.accB !== null) return;
+    pr.accB = yes;
+    pr.decB = now;
+  }
   room.version++;
   tick(room, now);
 }
@@ -635,31 +808,34 @@ export interface PlayerView {
   match: null | {
     turn: number;
     oppName: string | null;
-    oppRep: number[] | null;
+    oppRep: Mark[] | null;
     waiting: boolean; // I chose, waiting for opponent
     revealUntil: number;
   };
   last: LastTurn | null;
   gameTurns: Turn[];
-  proposal: null | { id: number; oppRep: number[]; myAcc: boolean | null };
-  myRep: number[];
+  proposal: null | { id: number; oppRep: Mark[]; myAcc: boolean | null };
+  myRep: Mark[];
+  /** number of blocks actually formed */
+  blocks: number;
   free: number;
   final: FinalStats | null;
 }
 
+export interface BlockRow { block: number; total: number; size: number; rank: number }
 export interface FinalStats {
   hist: Turn[];
   gameScores: number[];
   blockGame: number[];
+  block: number;
   blockRank: number;
-  blockTotals: number[];
-  blockSizes: number[];
+  blockRanking: BlockRow[];
   histogram: { label: string; count: number; mine: boolean }[];
   rankInBlock: number;
   blockSize: number;
   rankAll: number;
   totalPlayers: number;
-  winnerBlock: number;
+  winnerBlocks: number[];
   inTop3: boolean;
   isCraftiest: boolean;
   leaderboard: LeaderRow[];
@@ -704,9 +880,12 @@ export function cooperationPercent(cooperated: number, made: number): number | n
   return made > 0 ? Math.round((cooperated / made) * 100) : null;
 }
 
-export function craftiestPlayer(room: Room): Player | null {
-  const best = [...room.players].sort((a, b) => b.total - a.total || a.id - b.id)[0];
-  return best && best.block !== winnerBlock(room) ? best : null;
+/** Everyone with the absolute top score, minus members of every winning block. */
+export function craftiestPlayers(room: Room): Player[] {
+  if (!room.players.length) return [];
+  const max = Math.max(...room.players.map((p) => p.total));
+  const winners = new Set(winnerBlocks(room));
+  return room.players.filter((p) => p.total === max && !winners.has(p.block)).sort((a, b) => a.id - b.id);
 }
 
 function scoreRange(room: Room): [number, number] {
@@ -714,33 +893,43 @@ function scoreRange(room: Room): [number, number] {
   return values.length ? [Math.min(...values), Math.max(...values)] : [0, 0];
 }
 
-export function winnerBlock(room: Room): number {
+/** Non-empty blocks ranked by total with dense places. */
+export function blockRanking(room: Room): BlockRow[] {
   const t = blockTotals(room);
-  const used = new Set(room.players.map((p) => p.block));
-  let best = -1;
-  for (let i = 0; i < BLOCKS; i++) if (used.has(i) && (best < 0 || t[i] > t[best])) best = i;
-  return Math.max(0, best);
+  const rows = usedBlocks(room).map((block) => ({
+    block,
+    total: t[block],
+    size: room.players.filter((p) => p.block === block).length,
+  }));
+  const ranks = denseRanks(rows.map((r) => r.total));
+  return rows.map((r, i) => ({ ...r, rank: ranks[i] })).sort((a, b) => a.rank - b.rank || a.block - b.block);
 }
+
+/** Every non-empty block sharing the maximum total. */
+export function winnerBlocks(room: Room): number[] {
+  return blockRanking(room).filter((r) => r.rank === 1).map((r) => r.block);
+}
+
+/** Prize winners of a block: everyone scoring at least the third-placed member. */
 export function blockTop3(room: Room, block: number) {
-  return room.players
-    .filter((p) => p.block === block)
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 3)
-    .map((p) => ({ name: p.name, total: p.total, id: p.id }));
+  const sorted = room.players.filter((p) => p.block === block).sort((a, b) => b.total - a.total || a.id - b.id);
+  const cut = sorted.length >= 3 ? sorted[2].total : -Infinity;
+  return sorted
+    .filter((p) => p.total >= cut)
+    .map((p) => ({ name: p.name, total: p.total, id: p.id, place: sorted.filter((x) => x.total > p.total).length + 1 }));
 }
 
 function finalFor(room: Room, p: Player): FinalStats {
-  const totals = blockTotals(room);
-  const sortedBlocks = [...totals].sort((a, b) => b - a);
+  const ranking = blockRanking(room);
   const mates = room.players.filter((x) => x.block === p.block);
-  const wb = winnerBlock(room);
+  const wbs = winnerBlocks(room);
   return {
     hist: p.hist,
     gameScores: p.gameScores,
     blockGame: room.blockGame.map((b) => b[p.block]),
-    blockSizes: totals.map((_, b) => room.players.filter((x) => x.block === b).length),
-    blockRank: sortedBlocks.indexOf(totals[p.block]) + 1,
-    blockTotals: totals,
+    block: p.block,
+    blockRank: ranking.find((r) => r.block === p.block)?.rank ?? 0,
+    blockRanking: ranking,
     histogram: histogram(
       mates.map((x) => x.total),
       10,
@@ -751,9 +940,9 @@ function finalFor(room: Room, p: Player): FinalStats {
     blockSize: mates.length,
     rankAll: room.players.filter((x) => x.total > p.total).length + 1,
     totalPlayers: room.players.length,
-    winnerBlock: wb,
-    inTop3: blockTop3(room, wb).some((x) => x.id === p.id),
-    isCraftiest: craftiestPlayer(room)?.id === p.id,
+    winnerBlocks: wbs,
+    inTop3: wbs.includes(p.block) && blockTop3(room, p.block).some((x) => x.id === p.id),
+    isCraftiest: craftiestPlayers(room).some((x) => x.id === p.id),
     leaderboard: leaderboard(room),
     myRank: rankWindow(room, p.id),
   };
@@ -816,6 +1005,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
     gameTurns: lastT,
     proposal,
     myRep: repOf(room, pid),
+    blocks: usedBlocks(room).length,
     free:
       status === "searching"
         ? room.players.filter((x) => x.id !== pid && x.block === p.block && !x.done && x.matchId === null && x.propId === null && !room.declined.has(pairKey(pid, x.id))).length
@@ -844,10 +1034,10 @@ export interface HostView {
   active: number;
   done: number;
   final: null | {
-    winnerBlock: number;
-    top3: { name: string; total: number }[];
-    craftiest: { name: string; total: number } | null;
-    blocks: { total: number; hist: { label: string; count: number; mine: boolean }[] }[];
+    winnerBlocks: number[];
+    top: { block: number; players: { name: string; total: number; place: number }[] }[];
+    craftiest: { name: string; total: number }[];
+    blocks: { block: number; total: number; rank: number; hist: { label: string; count: number; mine: boolean }[] }[];
     leaderboard: LeaderRow[];
   };
 }
@@ -858,17 +1048,16 @@ export function hostView(room: Room, now: number): HostView {
   const totals = blockTotals(room);
   let final: HostView["final"] = null;
   if (room.phase === "finished") {
-    const wb = winnerBlock(room);
+    const wbs = winnerBlocks(room);
     final = {
-      winnerBlock: wb,
-      top3: blockTop3(room, wb).map(({ name, total }) => ({ name, total })),
-      craftiest: (() => {
-        const p = craftiestPlayer(room);
-        return p ? { name: p.name, total: p.total } : null;
-      })(),
+      winnerBlocks: wbs,
+      top: wbs.map((block) => ({ block, players: blockTop3(room, block).map(({ name, total, place }) => ({ name, total, place })) })),
+      craftiest: craftiestPlayers(room).map((p) => ({ name: p.name, total: p.total })),
       leaderboard: leaderboard(room),
-      blocks: totals.map((total, b) => ({
+      blocks: blockRanking(room).sort((a, b) => a.block - b.block).map(({ block: b, total, rank }) => ({
+        block: b,
         total,
+        rank,
         hist: histogram(
           room.players.filter((p) => p.block === b).map((p) => p.total),
           10,
@@ -898,5 +1087,53 @@ export function hostView(room: Room, now: number): HostView {
     active: room.matches.size,
     done: room.players.filter((p) => p.done).length,
     final,
+  };
+}
+
+
+// ---------- strategy research export ----------
+export type EventMode = "online" | "architects" | "training";
+export interface EventRecord {
+  eventId: string;
+  startedAt: string;
+  finishedAt: string;
+  mode: EventMode;
+  version: string;
+  participants: number;
+  realPlayers: number;
+  blocks: number;
+  players: {
+    pid: number;
+    block: number;
+    total: number;
+    blockTotal: number;
+    turns: Omit<TurnLog, "pid">[];
+    proposals: Omit<PropLog, "pid">[];
+  }[];
+}
+
+/** Anonymous record of real players' decisions; null when no real player took part. */
+export function eventRecord(room: Room, mode: EventMode, finishedAt: number, eventId = room.eventId ?? `${room.code}-${room.createdAt}`): EventRecord | null {
+  const humans = room.players.filter((p) => p.bot === null);
+  if (!humans.length) return null;
+  const totals = blockTotals(room);
+  const strip = <T extends { pid: number }>({ pid: _pid, ...rest }: T) => rest;
+  return {
+    eventId,
+    startedAt: new Date(room.createdAt).toISOString(),
+    finishedAt: new Date(finishedAt).toISOString(),
+    mode,
+    version: APP_VERSION,
+    participants: room.players.length,
+    realPlayers: humans.length,
+    blocks: usedBlocks(room).length,
+    players: humans.map((p) => ({
+      pid: p.id,
+      block: p.block,
+      total: p.total,
+      blockTotal: totals[p.block] ?? 0,
+      turns: room.log.turns.filter((t) => t.pid === p.id).map(strip),
+      proposals: room.log.props.filter((t) => t.pid === p.id).map(strip),
+    })),
   };
 }

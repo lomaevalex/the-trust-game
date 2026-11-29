@@ -40,3 +40,6 @@ use the editor.
 - Host modes share `HostScreen` with distinct session-key prefixes, so identical gameplay stays in sync without restoring another mode's room.
 
 - Resolve mode-specific schedules and stage rules through `gamesFor` and `stagesFor` in the shared engine; engine deadlines, finalization, rules, and charts must use the same schedule.
+- Final standings (winner blocks, tie-aware top-3, craftiest, dense block ranks over non-empty blocks) are computed only in the engine and matched by block id, so host and player screens never disagree.
+- Reputation marks use `"s"` for skipped turns (green 0) distinct from mutual-cheat 0 (yellow); `endGame` fills unfinished turns with skips so every player has 10 per game.
+- Real players' decisions are logged in `room.log` by the engine and exported via `eventRecord` as one JSONL line per event to `$DATA_DIR` or `/data/strategies.jsonl` (`strategies.server.ts`, dedup by eventId); training sends through a localStorage outbox to `/api/strategies`, download needs the `DATA_EXPORT_KEY` server variable — keeps data across rooms and restarts without a database.

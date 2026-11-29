@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import type { Outcome, Turn } from "@/lib/game";
+import type { Mark, Outcome, Turn } from "@/lib/game";
 import { REP_LEN, TURNS } from "@/lib/game";
 import { cn } from "@/lib/utils";
 
-export function RepStrip({ marks, len = REP_LEN }: { marks: number[]; len?: number }) {
+export function RepStrip({ marks, len = REP_LEN }: { marks: Mark[]; len?: number }) {
   const cells = Array.from({ length: len }, (_, i) => marks[marks.length - len + i]);
   return (
     <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${len}, minmax(0, 1.25rem))` }} aria-label="Репутация">
@@ -14,14 +14,38 @@ export function RepStrip({ marks, len = REP_LEN }: { marks: number[]; len?: numb
             "flex aspect-square w-full items-center justify-center rounded-sm font-mono text-[10px] font-bold tabular-nums leading-none",
             m === undefined && "border border-dashed border-input",
             m === 3 && "bg-destructive text-destructive-foreground",
-            m === 2 && "bg-success text-success-foreground",
+            (m === 2 || m === "s") && "bg-success text-success-foreground",
             m === 0 && "bg-warning text-warning-foreground",
             m === -1 && "bg-muted-foreground text-background",
           )}
         >
-          {m === undefined ? "" : m > 0 ? `+${m}` : m < 0 ? "−1" : "0"}
+          {m === undefined ? "" : m === "s" ? "0" : m > 0 ? `+${m}` : m < 0 ? "−1" : "0"}
         </span>
       ))}
+    </div>
+  );
+}
+
+const REP_LEGEND: [Mark, string][] = [
+  [3, "обманул сотрудничавшего"],
+  [2, "взаимное сотрудничество"],
+  [0, "взаимный обман"],
+  ["s", "пропущенный ход"],
+  [-1, "его обманули"],
+];
+
+export function RepLegend() {
+  return (
+    <div>
+      <p className="mb-1 text-xs font-semibold">Репутация</p>
+      <div className="grid gap-1 text-xs text-muted-foreground">
+        {REP_LEGEND.map(([m, label]) => (
+          <span key={String(m)} className="flex items-center gap-2">
+            <span className="w-5"><RepStrip marks={[m]} len={1} /></span>
+            {label}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

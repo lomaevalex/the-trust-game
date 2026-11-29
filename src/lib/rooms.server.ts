@@ -1,4 +1,5 @@
-import { createRoom, tick, type Room } from "./game";
+import { createRoom, eventRecord, tick, type Room } from "./game";
+import { saveEvent } from "./strategies.server";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -25,8 +26,23 @@ export function newRoom(now: number): Room {
     code = Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
   } while (rooms().has(code));
   const r = createRoom(code, crypto.randomUUID(), Math.floor(Math.random() * 2 ** 31), now);
+  r.eventId = crypto.randomUUID();
   rooms().set(code, r);
   return r;
+}
+
+/** Writes a finished room's real-player data once to the persistent store. */
+export function persistFinished(room: Room, now: number, dir?: string) {
+  if (room.phase !== "finished" || room.logged) return;
+  room.logged = true;
+  const rec = eventRecord(room, room.theme ?? "online", now);
+  if (!rec) return;
+  try {
+    saveEvent(rec, dir);
+  } catch (e) {
+    room.logged = false;
+    console.error("strategy save failed", e);
+  }
 }
 
 export function getRoom(code: string | null, now: number): Room | undefined {
@@ -35,6 +51,7 @@ export function getRoom(code: string | null, now: number): Room | undefined {
   if (r) {
     r.lastActiveAt = now;
     tick(r, now);
+    persistFinished(r, now);
   }
   return r;
 }

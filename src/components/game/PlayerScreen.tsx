@@ -4,12 +4,12 @@ import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContaine
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { gamesFor, stagesFor, type GameTheme, type FinalStats, type LastTurn, type Move, type PlayerView } from "@/lib/game";
-import { Countdown, Legend, RepStrip, TurnRow, Leaderboard, MyRank } from "./bits";
+import { Countdown, Legend, RepLegend, RepStrip, TurnRow, Leaderboard, MyRank } from "./bits";
 import { cn } from "@/lib/utils";
 import { archCheat, archCoop } from "@/lib/architects";
 
-export function RulesDialog({ stage = 1, theme }: { stage?: number; theme?: GameTheme }) {
-  const stages = stagesFor(theme);
+export function RulesDialog({ stage = 1, theme, blocks }: { stage?: number; theme?: GameTheme; blocks?: number | undefined }) {
+  const stages = stagesFor(theme, blocks);
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -33,6 +33,7 @@ export function RulesDialog({ stage = 1, theme }: { stage?: number; theme?: Game
             </div>
           ))}
           <Legend />
+          {stage >= 2 && <RepLegend />}
         </div>
       </DialogContent>
     </Dialog>
@@ -71,7 +72,7 @@ interface Props {
   view: PlayerView | null;
   offset: number;
   onMove: (m: Move) => void;
-  onAccept: (yes: boolean) => void;
+  onAccept: (yes: boolean, proposalId?: number) => void;
   top: ReactNode;
   briefAction?: ReactNode;
   doneAction?: ReactNode;
@@ -103,7 +104,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
   useEffect(() => setBusy(false), [view?.match?.turn, view?.status, view?.proposal?.myAcc, view?.proposal?.id]);
 
   const games = gamesFor(view?.theme);
-  const stages = stagesFor(view?.theme);
+  const stages = stagesFor(view?.theme, view?.blocks);
   const cfg = games[view?.game ?? 0];
   const act = (fn: () => void) => {
     setBusy(true);
@@ -132,7 +133,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
         ) : view.phase === "finished" && view.final ? (
           <Final f={view.final} name={view.name} total={view.total} action={finalAction} />
         ) : view.phase === "brief" ? (
-          <Brief theme={view.theme} game={view.game} total={view.total} block={view.block} action={briefAction} />
+          <Brief theme={view.theme} blocks={view.blocks} game={view.game} total={view.total} block={view.block} action={briefAction} />
         ) : (
           <>
             <div className="mt-4 rounded-xl border border-input bg-card p-3">
@@ -210,16 +211,16 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                 <div>
                   <p className="mb-2 font-semibold">Ваш случайный партнёр, его репутация:</p>
                   <RepStrip marks={view.proposal.oppRep} len={cfg.hist} />
-                  {view.proposal.myAcc ? (
+                  {view.proposal.myAcc !== null ? (
                     <p className="mt-6 flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
                       <Loader2 className="size-4 animate-spin" /> Ждём ответа партнёра…
                     </p>
                   ) : (
                     <div className="mt-5 grid grid-cols-1 gap-3">
-                      <Button size="lg" className="h-auto min-h-12 whitespace-normal py-3" disabled={busy} onClick={() => act(() => onAccept(true))}>
+                      <Button size="lg" className="h-auto min-h-12 whitespace-normal py-3" disabled={busy} onClick={() => act(() => onAccept(true, view.proposal?.id))}>
                         Я согласен играть с этим партнером
                       </Button>
-                      <Button size="lg" variant="outline" className="h-auto min-h-12 whitespace-normal py-3" disabled={busy} onClick={() => act(() => onAccept(false))}>
+                      <Button size="lg" variant="outline" className="h-auto min-h-12 whitespace-normal py-3" disabled={busy} onClick={() => act(() => onAccept(false, view.proposal?.id))}>
                         Я не согласен играть с этим партнером
                       </Button>
                     </div>
@@ -266,9 +267,9 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
   );
 }
 
-function Brief({ game, total, block, action, theme }: { game: number; total: number; block: number | null; action?: ReactNode; theme?: GameTheme }) {
+function Brief({ game, total, block, action, theme, blocks }: { game: number; total: number; block: number | null; action?: ReactNode; theme?: GameTheme; blocks?: number }) {
   const games = gamesFor(theme);
-  const stages = stagesFor(theme);
+  const stages = stagesFor(theme, blocks);
   const cfg = games[game];
   const newStage = game === 0 || games[game - 1].stage !== cfg.stage;
   const st = stages[cfg.stage];
@@ -403,28 +404,26 @@ function ChartCard({ title, children }: { title: string; children: React.ReactEl
 }
 
 function BlockRating({ f }: { f: FinalStats }) {
-  const sizes = f.blockSizes ?? f.blockTotals.map(() => 1);
-  const rows = f.blockTotals
-    .map((t, b) => ({ b, t, n: sizes[b] }))
-    .filter((r) => r.n > 0)
-    .sort((a, b) => b.t - a.t);
-  const mine = f.blockRank;
+  const winners = f.winnerBlocks;
   return (
     <div className="rounded-xl border border-input bg-card p-3">
-      <p className="mb-2 text-sm font-semibold">Рейтинг блоков</p>
+      <p className="text-sm font-semibold">Рейтинг блоков</p>
+      <p className="mb-2 mt-1 text-xs text-success">
+        {winners.length > 1 ? "Блоки-победители" : "Блок-победитель"}: {winners.map((b) => `Блок ${b + 1}`).join(", ")}
+      </p>
       <div className="space-y-1">
-        {rows.map((r, i) => {
-          const isMine = i + 1 === mine;
-          const win = r.b === f.winnerBlock;
+        {f.blockRanking.map((r) => {
+          const isMine = r.block === f.block;
+          const win = winners.includes(r.block);
           return (
-            <div key={r.b} className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 text-sm", isMine && "bg-accent font-semibold")}>
-              <span className="w-5 font-mono text-muted-foreground">{i + 1}</span>
+            <div key={r.block} className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 text-sm", isMine && "bg-accent font-semibold")}>
+              <span className="w-5 font-mono text-muted-foreground">{r.rank}</span>
               <span className="flex-1 truncate">
-                Блок {r.b + 1}
+                Блок {r.block + 1}
                 {isMine && " · ваш"}
                 {win && <span className="ml-1 text-success">· победитель</span>}
               </span>
-              <span className="font-mono tabular-nums">{r.t}</span>
+              <span className="font-mono tabular-nums">{r.total}</span>
             </div>
           );
         })}

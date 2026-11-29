@@ -1,12 +1,14 @@
-import { GAMES } from "@/lib/game";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { PlayerScreen, RulesDialog } from "@/components/game/PlayerScreen";
+import { enqueueRecord, flushRecords } from "@/lib/strategyQueue";
 import {
   addPlayer,
   createRoom,
+  eventRecord,
+  gamesFor,
   endGame,
   fillBots,
   MAX_PLAYERS,
@@ -39,6 +41,7 @@ function makeRoom(): Room {
   addPlayer(r, "Вы", "me", null, now);
   fillBots(r, MAX_PLAYERS, now);
   startRoom(r);
+  r.eventId = crypto.randomUUID();
   return r;
 }
 
@@ -50,11 +53,26 @@ function Train() {
   useEffect(() => {
     room.current = makeRoom();
     bump();
+    flushRecords();
     const id = setInterval(() => {
-      if (room.current) tick(room.current, Date.now());
+      const cur = room.current;
+      if (cur) {
+        tick(cur, Date.now());
+        // queue the finished training once; sending never blocks play
+        if (cur.phase === "finished" && !cur.logged) {
+          cur.logged = true;
+          const rec = eventRecord(cur, "training", Date.now());
+          if (rec) enqueueRecord(rec);
+          flushRecords();
+        }
+      }
       bump();
     }, 250);
-    return () => clearInterval(id);
+    window.addEventListener("online", flushRecords);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("online", flushRecords);
+    };
   }, []);
 
   const r = room.current;
@@ -72,8 +90,8 @@ function Train() {
         if (r) playerMove(r, 0, m, Date.now());
         bump();
       }}
-      onAccept={(y) => {
-        if (r) playerAccept(r, 0, y, Date.now());
+      onAccept={(y, proposalId) => {
+        if (r) playerAccept(r, 0, y, Date.now(), proposalId);
         bump();
       }}
       top={
@@ -85,7 +103,7 @@ function Train() {
             <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={restart}>
               Начать заново
             </Button>
-            <RulesDialog stage={view ? GAMES[view.game].stage : 1} />
+            <RulesDialog stage={view ? gamesFor(view.theme)[view.game]?.stage ?? 1 : 1} blocks={view?.blocks} />
             <ThemeSwitcher />
           </div>
         </div>

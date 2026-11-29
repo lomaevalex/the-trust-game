@@ -21,6 +21,22 @@ import { ApiError, apiGet, apiPost, jitter, nextDelay } from "@/lib/api";
 import { cooperationPercent, BLOCKS, gamesFor, stagesFor, MAX_PLAYERS, type HostView } from "@/lib/game";
 
 const BLOCK_COLORS = Array.from({ length: 6 }, (_, i) => `var(--block-${i + 1})`);
+async function downloadStrategies() {
+  const key = window.prompt("Ключ выгрузки данных (DATA_EXPORT_KEY):");
+  if (!key) return;
+  const res = await fetch("/api/strategies", { headers: { authorization: `Bearer ${key}` }, cache: "no-store" });
+  if (!res.ok) {
+    window.alert(res.status === 503 ? "Выгрузка не настроена на сервере." : "Неверный ключ выгрузки.");
+    return;
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "strategies.jsonl";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 const tip = { background: "var(--popover)", border: "1px solid var(--border)", fontSize: 12 };
 
 export function HostScreen({ sessionKey = "trust", title = "Эволюция доверия", blockControl = false, theme }: { sessionKey?: string; title?: string; blockControl?: boolean; theme?: "architects" }) {
@@ -218,31 +234,47 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
         <div className="mx-auto max-w-7xl">
           {header(<Button onClick={newGame}>Новая игра</Button>)}
           <p className="mt-8 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">Итоги</p>
-          <h1 className="mt-2 text-4xl font-bold">Победил блок {f.winnerBlock + 1}</h1>
-          <ol className="mt-4 grid gap-3 sm:grid-cols-3">
-            {f.top3.map((p, i) => (
-              <li key={p.name} className="rounded-xl border border-input bg-card p-4">
-                <span className="text-sm text-muted-foreground">{i + 1} место</span>
-                <p className="truncate text-xl font-semibold">{p.name}</p>
-                <p className="font-mono text-2xl font-bold text-success">{p.total}</p>
-              </li>
-            ))}
-          </ol>
-          {f.craftiest && (
+          <h1 className="mt-2 text-4xl font-bold">
+            {f.winnerBlocks.length > 1 ? "Блоки-победители" : "Блок-победитель"}: {f.winnerBlocks.map((b) => b + 1).join(", ")}
+          </h1>
+          {f.top.map((g) => (
+            <div key={g.block} className="mt-4">
+              {f.top.length > 1 && <p className="mb-2 text-sm font-semibold">ТОП-3 блока {g.block + 1}</p>}
+              <ol className="grid gap-3 sm:grid-cols-3">
+                {g.players.map((p, i) => (
+                  <li key={`${p.name}-${i}`} className="rounded-xl border border-input bg-card p-4">
+                    <span className="text-sm text-muted-foreground">{p.place} место</span>
+                    <p className="truncate text-xl font-semibold">{p.name}</p>
+                    <p className="font-mono text-2xl font-bold text-success">{p.total}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+          {f.craftiest.length > 0 && (
             <div className="mt-3 rounded-xl border border-input bg-card p-4">
               <span className="text-sm text-muted-foreground">Самый хитрый</span>
-              <p className="break-words text-xl font-semibold">{f.craftiest.name}</p>
-              <p className="font-mono text-2xl font-bold text-success">{f.craftiest.total}</p>
+              {f.craftiest.map((p, i) => (
+                <div key={`${p.name}-${i}`} className="flex items-baseline justify-between gap-3">
+                  <p className="break-words text-xl font-semibold">{p.name}</p>
+                  <p className="font-mono text-2xl font-bold text-success">{p.total}</p>
+                </div>
+              ))}
             </div>
           )}
           <div className="mt-8 max-w-2xl">
             <Leaderboard rows={f.leaderboard} />
           </div>
+          <Button variant="outline" size="sm" className="mt-4" onClick={downloadStrategies}>
+            Скачать данные о стратегиях (JSONL)
+          </Button>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {f.blocks.map((b, i) => (
-              <div key={i} className={`rounded-xl border bg-card p-3 ${i === f.winnerBlock ? "border-success" : "border-input"}`}>
+            {f.blocks.map((b) => (
+              <div key={b.block} className={`rounded-xl border bg-card p-3 ${f.winnerBlocks.includes(b.block) ? "border-success" : "border-input"}`}>
                 <div className="flex justify-between text-sm">
-                  <span className="font-semibold">Блок {i + 1}</span>
+                  <span className="font-semibold">
+                    <span className="font-mono text-muted-foreground">{b.rank} место · </span>Блок {b.block + 1}
+                  </span>
                   <span className="font-mono">{b.total}</span>
                 </div>
                 <div className="mt-2 h-40">
@@ -251,7 +283,7 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
                       <XAxis dataKey="label" fontSize={9} stroke="var(--muted-foreground)" />
                       <YAxis fontSize={10} width={28} allowDecimals={false} stroke="var(--muted-foreground)" />
                       <Tooltip contentStyle={tip} />
-                      <Bar dataKey="count" name="Игроков" fill={BLOCK_COLORS[i]} />
+                      <Bar dataKey="count" name="Игроков" fill={BLOCK_COLORS[b.block]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
