@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { APP_VERSION } from "@/lib/game";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -47,7 +48,7 @@ function Index() {
             </a>
           ))}
         </nav>
-        <footer className="mt-10 text-xs text-muted-foreground">Эволюция доверия · v1.8</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Эволюция доверия · {APP_VERSION}</footer>
       </div>
     </main>
   );
