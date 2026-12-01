@@ -106,6 +106,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
   const games = gamesFor(view?.theme);
   const stages = stagesFor(view?.theme, view?.blocks);
   const cfg = games[view?.game ?? 0];
+  const arch = view?.theme === "architects";
   const act = (fn: () => void) => {
     setBusy(true);
     fn();
@@ -195,11 +196,28 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                     )}
                   </div>
                   <div className="mt-3 grid grid-cols-1 gap-3">
-                    <Button size="lg" disabled={busy || !!reveal || view.match.waiting} className="h-14 bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => act(() => onMove("C"))}>
-                      {view.theme === "architects" ? archCoop(view.game, view.match.turn, view.name) : "Сотрудничать"}
+                    <Button
+                      size="lg"
+                      disabled={busy || !!reveal || view.match.waiting}
+                      className="h-16 min-h-[58px] flex-col items-center justify-center gap-0.5 bg-success px-3 text-base font-semibold text-success-foreground hover:bg-success/90"
+                      onClick={() => act(() => onMove("C"))}
+                    >
+                      <span>Сотрудничать</span>
+                      {arch && (
+                        <span className="max-w-full truncate text-[11px] font-normal italic opacity-80">«{archCoop(view.game, view.match.turn, view.name)}»</span>
+                      )}
                     </Button>
-                    <Button size="lg" variant="outline" disabled={busy || !!reveal || view.match.waiting} className="h-14 border-destructive/50 text-base text-destructive hover:bg-destructive/10" onClick={() => act(() => onMove("D"))}>
-                      {view.theme === "architects" ? archCheat(view.game, view.match.turn, view.name) : "Обмануть"}
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      disabled={busy || !!reveal || view.match.waiting}
+                      className="h-16 min-h-[58px] flex-col items-center justify-center gap-0.5 border-destructive/50 px-3 text-base font-semibold text-destructive hover:bg-destructive/10"
+                      onClick={() => act(() => onMove("D"))}
+                    >
+                      <span>Обмануть</span>
+                      {arch && (
+                        <span className="max-w-full truncate text-[11px] font-normal italic opacity-80">«{archCheat(view.game, view.match.turn, view.name)}»</span>
+                      )}
                     </Button>
                   </div>
                 </div>
