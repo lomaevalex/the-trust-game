@@ -41,19 +41,70 @@ export function RulesDialog({ stage = 1, theme, blocks }: { stage?: number; them
 }
 
 function Coin({ move }: { move: Move }) {
-  return move === "C" ? (
-    <div className={cn("flex size-10 items-center justify-center rounded-full border-4 border-success bg-success/20 font-mono text-lg font-bold text-success animate-coin-slide")}>
-      ¢
-    </div>
-  ) : (
-    <div className="flex size-10 items-center justify-center rounded-full border-4 border-dashed border-muted-foreground/50 font-mono text-lg text-muted-foreground animate-coin-slide">
-      ∅
+  if (move === "C")
+    return (
+      <div className="coin-roll size-11 shrink-0">
+        <svg viewBox="0 0 44 44" className="size-full" aria-hidden="true">
+          <defs>
+            <linearGradient id="coin-fill" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="oklch(0.9 0.15 110)" />
+              <stop offset="0.55" stopColor="oklch(0.72 0.16 135)" />
+              <stop offset="1" stopColor="oklch(0.52 0.13 150)" />
+            </linearGradient>
+            <linearGradient id="coin-rim" x1="1" y1="1" x2="0" y2="0">
+              <stop offset="0" stopColor="oklch(0.45 0.11 150)" />
+              <stop offset="1" stopColor="oklch(0.93 0.12 105)" />
+            </linearGradient>
+            <linearGradient id="coin-glint" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="white" stopOpacity="0" />
+              <stop offset="0.5" stopColor="white" stopOpacity="0.75" />
+              <stop offset="1" stopColor="white" stopOpacity="0" />
+            </linearGradient>
+            <clipPath id="coin-clip"><circle cx="22" cy="22" r="20" /></clipPath>
+          </defs>
+          <g className="coin-spin">
+            <circle cx="22" cy="22" r="21" fill="url(#coin-rim)" />
+            <circle cx="22" cy="22" r="17" fill="url(#coin-fill)" stroke="oklch(0.45 0.11 150 / 0.5)" strokeWidth="1" />
+            <text x="22" y="29" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontWeight="700" fontSize="20" fill="oklch(0.32 0.08 150)">¢</text>
+          </g>
+          <g clipPath="url(#coin-clip)">
+            <rect className="coin-glint" x="-14" y="-10" width="12" height="64" fill="url(#coin-glint)" transform="rotate(25 22 22)" />
+          </g>
+        </svg>
+      </div>
+    );
+  return (
+    <div className="coin-roll size-11 shrink-0">
+      <div className="coin-shake size-full">
+        <svg viewBox="0 0 44 44" className="coin-fade size-full" aria-hidden="true">
+          <g className="coin-spin">
+            <circle className="coin-dash" cx="22" cy="22" r="19" fill="none" stroke="var(--muted-foreground)" strokeWidth="3" strokeDasharray="6 5" strokeLinecap="round" />
+            <circle className="coin-dash coin-red" cx="22" cy="22" r="19" fill="none" stroke="var(--destructive)" strokeWidth="3" strokeDasharray="6 5" strokeLinecap="round" />
+          </g>
+        </svg>
+      </div>
     </div>
   );
 }
 
+function CountUp({ to }: { to: number }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setV(to);
+    let raf = 0;
+    const t0 = performance.now() + 300;
+    const tick = (t: number) => {
+      const k = Math.min(1, Math.max(0, (t - t0) / 450));
+      setV(Math.round(to * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return <>{v > 0 ? `+${v}` : `${v}`}</>;
+}
+
 function Reveal({ last }: { last: LastTurn }) {
-  const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
   const coop = last.opp === "C";
   return (
     <div className="flex items-center justify-center gap-4">
@@ -62,7 +113,7 @@ function Reveal({ last }: { last: LastTurn }) {
         <span className={cn("text-sm font-semibold", coop ? "text-success" : "text-destructive")}>
           {coop ? "С вами скооперировались" : "Вас обманули"}
         </span>
-        <span className={cn("font-mono text-2xl font-bold", last.pm > 0 ? "text-success" : last.pm < 0 ? "text-destructive" : "")}>{sign(last.pm)}</span>
+        <span className={cn("font-mono text-2xl font-bold tabular-nums", last.pm > 0 ? "text-success" : last.pm < 0 ? "text-destructive" : "")}><CountUp to={last.pm} /></span>
       </div>
     </div>
   );

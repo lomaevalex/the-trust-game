@@ -189,12 +189,39 @@
   h1, h2, h3 { font-family: var(--font-display); }
 }
 
-@keyframes coin-slide {
-  from { transform: perspective(300px) translateX(-56px) rotateY(-360deg) scale(0.85); opacity: 0; }
-  40% { opacity: 1; }
-  to { transform: perspective(300px) translateX(0) rotateY(0deg) scale(1); opacity: 1; }
+/* Coin reveal: only transform / opacity / stroke-dashoffset. Total ≈ 1.2 s. */
+@keyframes coin-roll-x {
+  0% { transform: translateX(-120px); opacity: 0; }
+  15% { opacity: 1; }
+  70% { transform: translateX(4px); }
+  85% { transform: translateX(-1.5px); }
+  100% { transform: translateX(0); opacity: 1; }
 }
-@utility animate-coin-slide { animation: coin-slide 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; will-change: transform, opacity; backface-visibility: visible; }
+@keyframes coin-roll-r {
+  0% { transform: rotate(-330deg); }
+  70% { transform: rotate(10deg); }
+  85% { transform: rotate(-4deg); }
+  100% { transform: rotate(0); }
+}
+@keyframes coin-glint { from { transform: rotate(25deg) translateX(0); } to { transform: rotate(25deg) translateX(72px); } }
+@keyframes coin-shake {
+  0%, 100% { transform: translateX(0); }
+  17% { transform: translateX(-3px); } 33% { transform: translateX(3px); }
+  50% { transform: translateX(-2.5px); } 67% { transform: translateX(2.5px); }
+  83% { transform: translateX(-1.5px); }
+}
+@keyframes coin-dash { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -22; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-40 { from { opacity: 1; } to { opacity: 0.4; } }
+.coin-roll { animation: coin-roll-x 500ms cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform, opacity; }
+.coin-spin { transform-box: fill-box; transform-origin: center; animation: coin-roll-r 500ms cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform; }
+.coin-glint { transform-box: view-box; transform-origin: 22px 22px; animation: coin-glint 450ms ease-in-out 600ms both; opacity: 0.9; }
+.coin-shake { animation: coin-shake 260ms ease-in-out 520ms both; will-change: transform; }
+.coin-dash { animation: coin-dash 500ms linear both; }
+.coin-red { opacity: 0; animation: coin-dash 500ms linear both, fade-in 200ms ease-out 560ms both; }
+.coin-fade { animation: fade-40 250ms ease-out 820ms both; }
 @media (prefers-reduced-motion: reduce) {
-  .animate-coin-slide { animation: none; }
+  .coin-roll, .coin-spin, .coin-glint, .coin-shake, .coin-dash, .coin-fade { animation: none; }
+  .coin-red { animation: none; opacity: 1; }
+  .coin-glint { opacity: 0; }
 }
