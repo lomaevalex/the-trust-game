@@ -225,3 +225,22 @@
   .coin-red { animation: none; opacity: 1; }
   .coin-glint { opacity: 0; }
 }
+
+/* Reputation enters from the right; skipped turns retain their green zero. */
+@keyframes rep-shift { from { transform: translateX(0); } to { transform: translateX(calc(-1 * var(--rep-step))); } }
+@keyframes rep-old { from { opacity: 1; } to { opacity: 0; } }
+@keyframes rep-new { from { opacity: 0; } to { opacity: 1; } }
+@keyframes turn-new { from { transform: translateX(8px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes timer-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.rep-shift { animation: rep-shift 400ms ease-out both; }
+.rep-old { animation: rep-old 400ms ease-out both; }
+.rep-new { position: relative; animation: rep-new 400ms ease-out both; }
+.rep-new::after { content: ""; position: absolute; inset: 0; background: oklch(1 0 0 / 30%); border-radius: inherit; pointer-events: none; animation: rep-old 400ms ease-out both; }
+.turn-new { animation: turn-new 400ms ease-out both; }
+.timer-pulse { animation: timer-pulse 1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .rep-shift { animation: none; transform: translateX(calc(-1 * var(--rep-step))); }
+  .rep-old { animation: none; opacity: 0; }
+  .rep-new, .turn-new, .timer-pulse { animation: none; }
+  .rep-new::after { display: none; }
+}

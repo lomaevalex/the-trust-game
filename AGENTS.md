@@ -43,3 +43,6 @@ use the editor.
 - Final standings (winner blocks, tie-aware top-3, craftiest, dense block ranks over non-empty blocks) are computed only in the engine and matched by block id, so host and player screens never disagree.
 - Reputation marks use `"s"` for skipped turns (green 0) distinct from mutual-cheat 0 (yellow); `endGame` fills unfinished turns with skips so every player has 10 per game.
 - Real players' decisions are logged in `room.log` by the engine and exported via `eventRecord` as one JSONL line per event to `$DATA_DIR` or `/data/strategies.jsonl` (`strategies.server.ts`, dedup by eventId); training sends through a localStorage outbox to `/api/strategies`, download needs the `DATA_EXPORT_KEY` server variable — keeps data across rooms and restarts without a database.
+
+- Keep pilot UI changes theme-scoped: shared score/turn/reveal components serve all modes, while architect vocabulary, quotes, block reveal, timer pulse and host return panel are gated by theme — prevents changes leaking to training or standard online play.
+- Reputation views read live marks; fixed match snapshots remain for decision logs — updates both strips without changing recorded partner context.

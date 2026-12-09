@@ -265,9 +265,9 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
           <div className="mt-8 max-w-2xl">
             <Leaderboard rows={f.leaderboard} />
           </div>
-          <Button variant="outline" size="sm" className="mt-4" onClick={downloadStrategies}>
+          {view.theme !== "architects" && <Button variant="outline" size="sm" className="mt-4" onClick={downloadStrategies}>
             Скачать данные о стратегиях (JSONL)
-          </Button>
+          </Button>}
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {f.blocks.map((b) => (
               <div key={b.block} className={`rounded-xl border bg-card p-3 ${f.winnerBlocks.includes(b.block) ? "border-success" : "border-input"}`}>
@@ -350,7 +350,7 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
           </div>
           {view.phase === "playing" && (
             <div className="text-right">
-              <Countdown endsAt={view.endsAt} offset={offset} className="text-5xl font-bold" />
+              <Countdown endsAt={view.endsAt} offset={offset} pulse={view.theme === "architects"} className="text-5xl font-bold" />
               <p className="text-sm text-muted-foreground">
                 Матчей идёт: <span className="font-mono">{view.active}</span> · завершили: <span className="font-mono tabular-nums">{view.done}/{total}</span>
               </p>
@@ -405,6 +405,16 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
             </BarChart>
           </Panel>
         </div>
+        {view.theme === "architects" && view.phase === "playing" && (
+          <details className="mt-6 rounded-xl border border-input bg-card p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Вернуть игроков в игру</summary>
+            <div className="mt-4 flex flex-col items-center gap-4">
+              <div className="rounded-xl bg-white p-4"><QRCodeSVG value={link} size={260} bgColor="#ffffff" fgColor="#000000" /></div>
+              <a href={link} className="break-all text-center font-mono text-sm underline">{link}</a>
+              <p className="text-center text-sm text-muted-foreground">Зарегистрированные игроки вернутся со своими баллами и репутацией. Новые игроки подключиться уже не могут.</p>
+            </div>
+          </details>
+        )}
       </div>
     </main>
   );

@@ -1,29 +1,62 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Mark, Outcome, Turn } from "@/lib/game";
 import { REP_LEN, TURNS } from "@/lib/game";
 import { cn } from "@/lib/utils";
 
-export function RepStrip({ marks, len = REP_LEN }: { marks: Mark[]; len?: number }) {
+function MarkCell({ mark, className }: { mark?: Mark; className?: string }) {
+  return <span className={cn(
+    "flex min-w-0 items-center justify-center rounded-sm font-mono font-bold tabular-nums leading-none",
+    mark === undefined && "border border-dashed border-input",
+    mark === 3 && "bg-destructive text-destructive-foreground",
+    (mark === 2 || mark === "s") && "bg-success text-success-foreground",
+    mark === 0 && "bg-warning text-warning-foreground",
+    mark === -1 && "bg-muted-foreground text-background",
+    className,
+  )}>{mark === undefined ? "" : mark === "s" ? "0" : mark > 0 ? `+${mark}` : mark < 0 ? "−1" : "0"}</span>;
+}
+
+export function RepStrip({ marks, len = REP_LEN, revision }: { marks: Mark[]; len?: number; revision?: string }) {
   const cells = Array.from({ length: len }, (_, i) => marks[marks.length - len + i]);
+  const signature = `${revision ?? ""}:${JSON.stringify(cells)}`;
+  const prev = useRef({ signature, cells });
+  const [slide, setSlide] = useState<{ oldest: Mark | undefined; key: string } | null>(null);
+  useEffect(() => {
+    if (prev.current.signature === signature) return;
+    const oldest = prev.current.cells[0];
+    prev.current = { signature, cells };
+    setSlide({ oldest, key: signature });
+    const timer = setTimeout(() => setSlide(null), 400);
+    return () => clearTimeout(timer);
+  }, [signature]);
   return (
-    <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${len}, minmax(0, 1.25rem))` }} aria-label="Репутация">
-      {cells.map((m, i) => (
-        <span
-          key={i}
-          className={cn(
-            "flex aspect-square w-full items-center justify-center rounded-sm font-mono text-[10px] font-bold tabular-nums leading-none",
-            m === undefined && "border border-dashed border-input",
-            m === 3 && "bg-destructive text-destructive-foreground",
-            (m === 2 || m === "s") && "bg-success text-success-foreground",
-            m === 0 && "bg-warning text-warning-foreground",
-            m === -1 && "bg-muted-foreground text-background",
-          )}
-        >
-          {m === undefined ? "" : m === "s" ? "0" : m > 0 ? `+${m}` : m < 0 ? "−1" : "0"}
-        </span>
-      ))}
+    <div className="overflow-hidden [container-type:inline-size]" aria-label="Репутация">
+      <div key={slide?.key ?? "still"} className={cn("grid gap-1", slide && "rep-shift")}
+        style={{ gridAutoRows: `calc((100cqw - ${4 * (len - 1)}px) / ${len})`, gridTemplateColumns: `repeat(${len + (slide ? 1 : 0)}, minmax(0, 1fr))`,
+          ...(slide ? { width: `calc(100% + (100% + 4px) / ${len})`, "--rep-step": `calc((100% + 4px) / ${len + 1})` } : {}) } as CSSProperties}>
+        {slide && <MarkCell mark={slide.oldest} className="rep-old h-full text-[10px]" />}
+        {cells.map((m, i) => <MarkCell key={i} mark={m} className={cn("h-full text-[10px]", slide && i === len - 1 && "rep-new")} />)}
+      </div>
     </div>
   );
+}
+
+export function ScoreTurns({ turns }: { turns: Turn[] }) {
+  const initial = useRef(turns.length);
+  return <div className="grid grid-cols-10 gap-1" aria-label="Результаты ходов">
+    {Array.from({ length: TURNS }, (_, i) => {
+      const turn = turns[i];
+      return <MarkCell key={i} mark={turn ? turn.t || turn.o === "none" ? "s" : turn.p : undefined}
+        className={cn("h-10 text-[11px]", turn && i >= initial.current && "turn-new")} />;
+    })}
+  </div>;
+}
+
+export function pointsWord(value: number): string {
+  const n = Math.abs(value), hundred = n % 100, ten = n % 10;
+  if (hundred >= 11 && hundred <= 14) return "баллов";
+  if (ten === 1) return "балл";
+  if (ten >= 2 && ten <= 4) return "балла";
+  return "баллов";
 }
 
 const REP_LEGEND: [Mark, string][] = [
@@ -99,7 +132,7 @@ export function Legend() {
 }
 
 /** Countdown synced to server clock (offset = serverNow - localNow at receipt). */
-export function Countdown({ endsAt, offset, className }: { endsAt: number; offset: number; className?: string }) {
+export function Countdown({ endsAt, offset, className, pulse = false }: { endsAt: number; offset: number; className?: string; pulse?: boolean }) {
   const [, force] = useState(0);
   useEffect(() => {
     const id = setInterval(() => force((x) => x + 1), 250);
@@ -107,7 +140,7 @@ export function Countdown({ endsAt, offset, className }: { endsAt: number; offse
   }, []);
   const left = Math.max(0, Math.ceil((endsAt - (Date.now() + offset)) / 1000));
   return (
-    <span className={cn("font-mono tabular-nums", left <= 10 && "text-destructive", className)}>
+    <span className={cn("font-mono tabular-nums", left <= 10 && "text-destructive", pulse && left > 0 && left <= 10 && "timer-pulse", className)}>
       {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
     </span>
   );

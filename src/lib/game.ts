@@ -28,7 +28,7 @@ export const REP_LEN = 15;
 export const MAX_PLAYERS = 600;
 export const HOUSE = -1;
 export const PROPOSAL_TTL = 20_000;
-export const APP_VERSION = "v1.10";
+export const APP_VERSION = "v1.11";
 /** Reputation cell: points of a resolved turn, or "s" for a skipped turn (0 points, shown green). */
 export type Mark = number | "s";
 
@@ -97,15 +97,19 @@ export const STAGES: Record<number, { title: string; text: string[] }> = {
 export type GameTheme = "architects" | undefined;
 
 const ARCHITECT_GAMES: GameCfg[] = GAMES.slice(0, 7).map((game) =>
-  game.stage === 4 ? { ...game, dur: 120 } : game,
+  ({ ...game, dur: game.stage === 4 || game.n === 1 ? 120 : game.dur, hist: game.hist ? REP_LEN : 0 }),
 );
 const ARCHITECT_STAGES: typeof STAGES = {
   ...STAGES,
+  1: { ...STAGES[1], text: STAGES[1].text.map((text) => text.replace("даётся 1 минута", "даётся 2 минуты")) },
+  2: { ...STAGES[2], text: STAGES[2].text.map((text) => text.replaceAll("соперника", "коллеги")) },
   4: {
     ...STAGES[4],
     text: STAGES[4].text.map((text, i) => i === 2
       ? "Формат раундов: Игры 6 и 7 проходят по правилам выбора партнёра, длительность каждой — 2 минуты."
-      : text),
+      : i === 1
+        ? "Условие победы: побеждают блоки с максимальной суммой баллов. В каждом блоке-победителе награждаются ТОП-3 игрока — самые мудрые из самого сотрудничающего блока. Отдельный приз «Самый хитрый» — игрокам с абсолютным максимумом баллов вне блоков-победителей."
+        : text),
   },
 };
 
@@ -969,7 +973,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
       match = {
         turn: m.turn,
         oppName: opp === HOUSE ? botName({ seed: m.id * 7919 + room.seed }) : room.players[opp].name,
-        oppRep: cfg.hist ? (amA ? m.repB : m.repA).slice(-cfg.hist) : null,
+        oppRep: cfg.hist ? repOf(room, opp).slice(-cfg.hist) : null,
         waiting: mine !== null && !isBot(room, pid),
         revealUntil: m.revealUntil,
       };
