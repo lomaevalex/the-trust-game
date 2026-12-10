@@ -132,7 +132,7 @@ export function Legend() {
 }
 
 /** Countdown synced to server clock (offset = serverNow - localNow at receipt). */
-export function Countdown({ endsAt, offset, className, pulse = false }: { endsAt: number; offset: number; className?: string; pulse?: boolean }) {
+export function Countdown({ endsAt, offset, className, pulse = true }: { endsAt: number; offset: number; className?: string; pulse?: boolean }) {
   const [, force] = useState(0);
   useEffect(() => {
     const id = setInterval(() => force((x) => x + 1), 250);

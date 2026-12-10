@@ -21,22 +21,6 @@ import { ApiError, apiGet, apiPost, jitter, nextDelay } from "@/lib/api";
 import { cooperationPercent, BLOCKS, gamesFor, stagesFor, MAX_PLAYERS, type HostView } from "@/lib/game";
 
 const BLOCK_COLORS = Array.from({ length: 6 }, (_, i) => `var(--block-${i + 1})`);
-async function downloadStrategies() {
-  const key = window.prompt("Ключ выгрузки данных (DATA_EXPORT_KEY):");
-  if (!key) return;
-  const res = await fetch("/api/strategies", { headers: { authorization: `Bearer ${key}` }, cache: "no-store" });
-  if (!res.ok) {
-    window.alert(res.status === 503 ? "Выгрузка не настроена на сервере." : "Неверный ключ выгрузки.");
-    return;
-  }
-  const url = URL.createObjectURL(await res.blob());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "strategies.jsonl";
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 const tip = { background: "var(--popover)", border: "1px solid var(--border)", fontSize: 12 };
 
 export function HostScreen({ sessionKey = "trust", title = "Эволюция доверия", blockControl = false, theme }: { sessionKey?: string; title?: string; blockControl?: boolean; theme?: "architects" }) {
@@ -265,9 +249,6 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
           <div className="mt-8 max-w-2xl">
             <Leaderboard rows={f.leaderboard} />
           </div>
-          {view.theme !== "architects" && <Button variant="outline" size="sm" className="mt-4" onClick={downloadStrategies}>
-            Скачать данные о стратегиях (JSONL)
-          </Button>}
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {f.blocks.map((b) => (
               <div key={b.block} className={`rounded-xl border bg-card p-3 ${f.winnerBlocks.includes(b.block) ? "border-success" : "border-input"}`}>
@@ -350,7 +331,7 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
           </div>
           {view.phase === "playing" && (
             <div className="text-right">
-              <Countdown endsAt={view.endsAt} offset={offset} pulse={view.theme === "architects"} className="text-5xl font-bold" />
+              <Countdown endsAt={view.endsAt} offset={offset} className="text-5xl font-bold" />
               <p className="text-sm text-muted-foreground">
                 Матчей идёт: <span className="font-mono">{view.active}</span> · завершили: <span className="font-mono tabular-nums">{view.done}/{total}</span>
               </p>
@@ -405,7 +386,7 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
             </BarChart>
           </Panel>
         </div>
-        {view.theme === "architects" && view.phase === "playing" && (
+        {view.phase === "playing" && (
           <details className="mt-6 rounded-xl border border-input bg-card p-4">
             <summary className="cursor-pointer text-sm font-semibold">Вернуть игроков в игру</summary>
             <div className="mt-4 flex flex-col items-center gap-4">

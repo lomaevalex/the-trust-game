@@ -234,7 +234,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                   <div className="flex items-center justify-between gap-1 text-xs">
                     <p className="whitespace-nowrap font-semibold">Ход {Math.min(match.turn + 1, 10)}/10</p>
                     <span className={cn("whitespace-nowrap font-mono tabular-nums", view.gameScore > 0 ? "text-success" : view.gameScore < 0 ? "text-destructive" : "text-muted-foreground")}>{view.gameScore > 0 ? "+" : view.gameScore < 0 ? "−" : ""}{Math.abs(view.gameScore)} за игру</span>
-                    <Countdown endsAt={view.endsAt} offset={offset} pulse={arch} className="text-base font-bold" />
+                    <Countdown endsAt={view.endsAt} offset={offset} className="text-base font-bold" />
                   </div>
                   <div className="mt-4"><ScoreTurns turns={view.gameTurns} /></div>
                   <div className="mt-4 flex h-[140px] items-center justify-center" data-testid="move-area">
