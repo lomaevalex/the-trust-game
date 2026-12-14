@@ -17,13 +17,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { Countdown } from "@/components/game/bits";
-import { ApiError, apiGet, apiPost, jitter, nextDelay } from "@/lib/api";
+import { ApiError, apiGet, apiPost, eventGet, eventPost, jitter, nextDelay } from "@/lib/api";
+import { stepOf } from "@/lib/event";
 import { cooperationPercent, BLOCKS, gamesFor, stagesFor, MAX_PLAYERS, type HostView } from "@/lib/game";
 
 const BLOCK_COLORS = Array.from({ length: 6 }, (_, i) => `var(--block-${i + 1})`);
 const tip = { background: "var(--popover)", border: "1px solid var(--border)", fontSize: 12 };
 
-export function HostScreen({ sessionKey = "trust", title = "Эволюция доверия", blockControl = false, theme }: { sessionKey?: string; title?: string; blockControl?: boolean; theme?: "architects" }) {
+export function HostScreen({ sessionKey = "trust", title = "Эволюция доверия", blockControl = false, theme, eventKey }: { sessionKey?: string; title?: string; blockControl?: boolean; theme?: "architects"; eventKey?: string }) {
   const [code, setCode] = useState<string | null>(null);
   const [host, setHost] = useState<string | null>(null);
   const [view, setView] = useState<HostView | null>(null);
@@ -46,13 +47,19 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
   }, [sessionKey, theme]);
 
   useEffect(() => {
+    if (eventKey) {
+      eventGet<{ room: string; hostToken: string }>(eventKey)
+        .then((r) => { setCode(r.room); setHost(r.hostToken); })
+        .catch((e) => (e instanceof ApiError && e.status === 403 ? setInvalid("ITOGI") : setOffline(true)));
+      return;
+    }
     const active = localStorage.getItem(`${sessionKey}-active-host`);
     const tok = active ? localStorage.getItem(`${sessionKey}-host-${active}`) : null;
     if (active && tok) {
       setCode(active);
       setHost(tok);
     } else create().catch(() => setOffline(true));
-  }, [create, sessionKey]);
+  }, [create, sessionKey, eventKey]);
 
   const refresh = useCallback(async (force = false) => {
     if (!code || !host) return;
@@ -77,20 +84,21 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
       } catch (e) {
         if (e instanceof ApiError && (e.status === 404 || e.status === 403)) {
           setInvalid(code);
+          if (eventKey) return;
           localStorage.removeItem(`${sessionKey}-active-host`);
           return;
         }
         fails.current++;
         if (fails.current >= 3) setOffline(true);
       }
-      if (!stop) t = setTimeout(loop, nextDelay(fails.current, jitter(2500, 400)));
+      if (!stop) t = setTimeout(loop, nextDelay(fails.current, eventKey ? jitter(1000, 150) : jitter(2500, 400)));
     };
     loop();
     return () => {
       stop = true;
       clearTimeout(t);
     };
-  }, [code, host, refresh, sessionKey]);
+  }, [code, host, refresh, sessionKey, eventKey]);
 
   useEffect(() => {
     if (view?.phase !== "playing") return;
@@ -102,7 +110,9 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
   const act = async (action: string, extra: Record<string, unknown> = {}) => {
     setBusy(true);
     try {
-      await apiPost({ action, room: code, host, ...extra });
+      if (eventKey && (action === "start" || action === "next" || action === "reset" || action === "qr"))
+        await eventPost({ key: eventKey, action, ...(view ? { step: stepOf(view) } : {}), ...extra });
+      else await apiPost({ action, room: code, host, ...extra });
       await refresh(true);
     } finally {
       setBusy(false);
@@ -110,6 +120,7 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
   };
 
   const newGame = async () => {
+    if (eventKey) return act("reset");
     if (code && host) apiPost({ action: "delete", room: code, host }).catch(() => {});
     localStorage.removeItem(`${sessionKey}-active-host`);
     await create();
@@ -121,7 +132,7 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
         <h1 className="text-xl font-bold">Связь с комнатой {invalid} не установлена</h1>
         <p className="mt-2 text-sm text-muted-foreground">Комната могла быть удалена или сервер перезапущен.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Button onClick={() => create()}>Создать новую комнату</Button>
+          {eventKey ? <Button onClick={() => window.location.reload()}>Перезагрузить страницу</Button> : <Button onClick={() => create()}>Создать новую комнату</Button>}
           <Button variant="outline" asChild>
             <a href="/">← На главную</a>
           </Button>
@@ -386,7 +397,20 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
             </BarChart>
           </Panel>
         </div>
-        {view.phase === "playing" && (
+        {eventKey && (
+          <div className="mt-6 flex justify-end">
+            <Button variant="outline" disabled={busy} onClick={() => act("qr", { show: !view.qr })}>{view.qr ? "Скрыть QR возврата" : "Показать QR возврата"}</Button>
+          </div>
+        )}
+        {eventKey && view.qr && (
+          <div className="fixed bottom-6 right-6 z-40 flex flex-col items-center gap-3 rounded-2xl border border-input bg-card p-5 shadow-lg" data-testid="event-qr">
+            <p className="text-lg font-semibold">Вернуть игроков в игру</p>
+            <div className="rounded-xl bg-white p-4"><QRCodeSVG value={link} size={280} bgColor="#ffffff" fgColor="#000000" /></div>
+            <p className="font-mono text-sm">{link}</p>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => act("qr", { show: false })}>Скрыть</Button>
+          </div>
+        )}
+        {!eventKey && view.phase === "playing" && (
           <details className="mt-6 rounded-xl border border-input bg-card p-4">
             <summary className="cursor-pointer text-sm font-semibold">Вернуть игроков в игру</summary>
             <div className="mt-4 flex flex-col items-center gap-4">

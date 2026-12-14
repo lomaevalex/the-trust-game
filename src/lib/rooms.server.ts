@@ -14,6 +14,7 @@ export function rooms(): Map<string, Room> {
 const H = 3600_000;
 export function sweep(now: number) {
   for (const [code, r] of rooms()) {
+    if (r.event) continue;
     const ttl = r.phase === "finished" ? 2 * H : 12 * H;
     if (now - r.lastActiveAt > ttl) rooms().delete(code);
   }

@@ -28,7 +28,7 @@ export const REP_LEN = 15;
 export const MAX_PLAYERS = 600;
 export const HOUSE = -1;
 export const PROPOSAL_TTL = 20_000;
-export const APP_VERSION = "v1.12";
+export const APP_VERSION = "v1.13";
 /** Reputation cell: points of a resolved turn, or "s" for a skipped turn (0 points, shown green). */
 export type Mark = number | "s";
 
@@ -267,6 +267,9 @@ export interface Room {
   lastActiveAt: number;
   blocks: number;
   theme?: "architects";
+  /** permanent «Итоги 2026» room: survives sweeps, QR visibility shared by host and remote */
+  event?: boolean;
+  qr?: boolean;
   eventId?: string;
   logged?: boolean;
   /** decisions of real (non-bot) players, for strategy research */
@@ -1020,6 +1023,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
 
 export interface HostView {
   theme?: "architects";
+  qr?: boolean;
   code: string;
   blocks: number;
   phase: Phase;
@@ -1073,6 +1077,7 @@ export function hostView(room: Room, now: number): HostView {
   }
   return {
     ...(room.theme ? { theme: room.theme } : {}),
+    ...(room.event ? { qr: !!room.qr } : {}),
     code: room.code,
     blocks: room.blocks,
     phase: room.phase,

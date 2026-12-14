@@ -14,8 +14,12 @@ import { Route as ArchitectsRouteImport } from './routes/architects'
 import { Route as HostRouteImport } from './routes/host'
 import { Route as PlayRouteImport } from './routes/play'
 import { Route as TrainRouteImport } from './routes/train'
+import { Route as ApiEventRouteImport } from './routes/api/event'
 import { Route as ApiRoomRouteImport } from './routes/api/room'
 import { Route as ApiStrategiesRouteImport } from './routes/api/strategies'
+import { Route as ItogiIndexRouteImport } from './routes/itogi.index'
+import { Route as ItogiHostRouteImport } from './routes/itogi.host'
+import { Route as ItogiRemoteRouteImport } from './routes/itogi.remote'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -42,6 +46,11 @@ const TrainRoute = TrainRouteImport.update({
   path: '/train',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEventRoute = ApiEventRouteImport.update({
+  id: '/api/event',
+  path: '/api/event',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRoomRoute = ApiRoomRouteImport.update({
   id: '/api/room',
   path: '/api/room',
@@ -52,6 +61,21 @@ const ApiStrategiesRoute = ApiStrategiesRouteImport.update({
   path: '/api/strategies',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ItogiIndexRoute = ItogiIndexRouteImport.update({
+  id: '/itogi/',
+  path: '/itogi/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ItogiHostRoute = ItogiHostRouteImport.update({
+  id: '/itogi/host',
+  path: '/itogi/host',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ItogiRemoteRoute = ItogiRemoteRouteImport.update({
+  id: '/itogi/remote',
+  path: '/itogi/remote',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -59,8 +83,12 @@ export interface FileRoutesByFullPath {
   '/host': typeof HostRoute
   '/play': typeof PlayRoute
   '/train': typeof TrainRoute
+  '/api/event': typeof ApiEventRoute
   '/api/room': typeof ApiRoomRoute
   '/api/strategies': typeof ApiStrategiesRoute
+  '/itogi/host': typeof ItogiHostRoute
+  '/itogi/remote': typeof ItogiRemoteRoute
+  '/itogi/': typeof ItogiIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -68,8 +96,12 @@ export interface FileRoutesByTo {
   '/host': typeof HostRoute
   '/play': typeof PlayRoute
   '/train': typeof TrainRoute
+  '/api/event': typeof ApiEventRoute
   '/api/room': typeof ApiRoomRoute
   '/api/strategies': typeof ApiStrategiesRoute
+  '/itogi/host': typeof ItogiHostRoute
+  '/itogi/remote': typeof ItogiRemoteRoute
+  '/itogi': typeof ItogiIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -78,8 +110,12 @@ export interface FileRoutesById {
   '/host': typeof HostRoute
   '/play': typeof PlayRoute
   '/train': typeof TrainRoute
+  '/api/event': typeof ApiEventRoute
   '/api/room': typeof ApiRoomRoute
   '/api/strategies': typeof ApiStrategiesRoute
+  '/itogi/host': typeof ItogiHostRoute
+  '/itogi/remote': typeof ItogiRemoteRoute
+  '/itogi/': typeof ItogiIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -89,8 +125,12 @@ export interface FileRouteTypes {
     | '/host'
     | '/play'
     | '/train'
+    | '/api/event'
     | '/api/room'
     | '/api/strategies'
+    | '/itogi/host'
+    | '/itogi/remote'
+    | '/itogi/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -98,8 +138,12 @@ export interface FileRouteTypes {
     | '/host'
     | '/play'
     | '/train'
+    | '/api/event'
     | '/api/room'
     | '/api/strategies'
+    | '/itogi/host'
+    | '/itogi/remote'
+    | '/itogi'
   id:
     | '__root__'
     | '/'
@@ -107,8 +151,12 @@ export interface FileRouteTypes {
     | '/host'
     | '/play'
     | '/train'
+    | '/api/event'
     | '/api/room'
     | '/api/strategies'
+    | '/itogi/host'
+    | '/itogi/remote'
+    | '/itogi/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -117,8 +165,12 @@ export interface RootRouteChildren {
   HostRoute: typeof HostRoute
   PlayRoute: typeof PlayRoute
   TrainRoute: typeof TrainRoute
+  ApiEventRoute: typeof ApiEventRoute
   ApiRoomRoute: typeof ApiRoomRoute
   ApiStrategiesRoute: typeof ApiStrategiesRoute
+  ItogiHostRoute: typeof ItogiHostRoute
+  ItogiRemoteRoute: typeof ItogiRemoteRoute
+  ItogiIndexRoute: typeof ItogiIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -158,6 +210,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrainRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/event': {
+      id: '/api/event'
+      path: '/api/event'
+      fullPath: '/api/event'
+      preLoaderRoute: typeof ApiEventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/room': {
       id: '/api/room'
       path: '/api/room'
@@ -172,6 +231,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStrategiesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/itogi/': {
+      id: '/itogi/'
+      path: '/itogi'
+      fullPath: '/itogi/'
+      preLoaderRoute: typeof ItogiIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/itogi/host': {
+      id: '/itogi/host'
+      path: '/itogi/host'
+      fullPath: '/itogi/host'
+      preLoaderRoute: typeof ItogiHostRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/itogi/remote': {
+      id: '/itogi/remote'
+      path: '/itogi/remote'
+      fullPath: '/itogi/remote'
+      preLoaderRoute: typeof ItogiRemoteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -181,8 +261,12 @@ const rootRouteChildren: RootRouteChildren = {
   HostRoute: HostRoute,
   PlayRoute: PlayRoute,
   TrainRoute: TrainRoute,
+  ApiEventRoute: ApiEventRoute,
   ApiRoomRoute: ApiRoomRoute,
   ApiStrategiesRoute: ApiStrategiesRoute,
+  ItogiHostRoute: ItogiHostRoute,
+  ItogiRemoteRoute: ItogiRemoteRoute,
+  ItogiIndexRoute: ItogiIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

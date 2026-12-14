@@ -36,3 +36,12 @@ export function nextDelay(failures: number, normal: number) {
   if (failures < 3) return 2000;
   return 25_000 + Math.random() * 5000;
 }
+
+export function eventGet<T>(key: string): Promise<T> {
+  return call<T>(() => fetch(`/api/event?${new URLSearchParams({ key })}`, { cache: "no-store" }));
+}
+export function eventPost<T>(body: Record<string, unknown>): Promise<T> {
+  return call<T>(() =>
+    fetch("/api/event", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+  );
+}
