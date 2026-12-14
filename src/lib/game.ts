@@ -28,7 +28,7 @@ export const REP_LEN = 15;
 export const MAX_PLAYERS = 600;
 export const HOUSE = -1;
 export const PROPOSAL_TTL = 20_000;
-export const APP_VERSION = "v1.14";
+export const APP_VERSION = "v1.15";
 /** Reputation cell: points of a resolved turn, or "s" for a skipped turn (0 points, shown green). */
 export type Mark = number | "s";
 

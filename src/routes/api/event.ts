@@ -7,7 +7,7 @@ import { rooms } from "@/lib/rooms.server";
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "cache-control": "no-store" } });
 const Body = z.object({
   key: z.string().max(200),
-  action: z.enum(["start", "next", "reset", "qr"]),
+  action: z.enum(["start", "next", "reset", "qr", "fill"]),
   step: z.string().max(40).optional(),
   show: z.boolean().optional(),
   as: z.enum(["host", "remote"]).optional(),

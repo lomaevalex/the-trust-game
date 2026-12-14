@@ -54,4 +54,16 @@ describe("Итоги 2026 remote", () => {
     expect(eventCommand(r, "host", { action: "qr", show: true }, 1000, 2).applied).toBe(false);
     expect(r.qr).toBe(true);
   });
+  it("fills a rehearsal lobby to 600 once, preserving real players", () => {
+    const r = room();
+    const step = stepOf(r);
+    expect(eventCommand(r, "remote", { action: "fill", step }, 1000, 2).applied).toBe(true);
+    expect(r.players).toHaveLength(600);
+    expect(r.players[0]).toMatchObject({ name: "Анна", bot: null });
+    expect(r.players.filter((p) => p.bot !== null)).toHaveLength(599);
+    expect(eventCommand(r, "remote", { action: "fill", step }, 1001, 2).applied).toBe(false);
+    eventCommand(r, "remote", { action: "start", step }, 1002, 2);
+    expect(eventCommand(r, "remote", { action: "fill", step: stepOf(r) }, 1003, 2).applied).toBe(false);
+    expect(r.players).toHaveLength(600);
+  });
 });

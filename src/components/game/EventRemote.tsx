@@ -10,7 +10,7 @@ import { Countdown } from "@/components/game/bits";
 import { HoldButton } from "@/components/game/HoldButton";
 import { ApiError, eventGet, eventPost, nextDelay, jitter } from "@/lib/api";
 import { remoteButton, type EventAction } from "@/lib/event";
-import { gamesFor, type Phase } from "@/lib/game";
+import { gamesFor, MAX_PLAYERS, type Phase } from "@/lib/game";
 
 export interface EventState { phase: Phase; game: number; step: string; endsAt: number; now: number; players: number; qr: boolean; room: string }
 
@@ -63,6 +63,7 @@ export function EventRemote({ eventKey }: { eventKey: string }) {
           <p className="mt-1 text-4xl font-bold">Игроков: <span className="font-mono tabular-nums">{s.players}</span></p>
           <div className="mt-6 flex flex-col gap-3">
             <HoldButton label="Начать мероприятие" disabled={busy || s.players < 1} onFire={() => send("start")} />
+            <HoldButton variant="outline" label="Заполнить ботами до 600 участников" disabled={busy || s.players >= MAX_PLAYERS} onFire={() => send("fill")} />
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="h-12 w-full">Сбросить комнату</Button>

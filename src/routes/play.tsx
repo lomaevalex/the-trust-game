@@ -188,11 +188,6 @@ function Play() {
       onMove={(m: Move) => report({ kind: "move", move: m })}
       onAccept={(yes, proposalId) => report({ kind: "accept", yes, proposalId })}
       top={<Top theme={view?.theme} blocks={view?.blocks} stage={view && view.phase !== "lobby" ? gamesFor(view.theme)[view.game]?.stage ?? 1 : 1} />}
-      finalAction={
-        <Button variant="outline" className="w-full" asChild>
-          <a href="/">← На главную</a>
-        </Button>
-      }
     />
   );
 }

@@ -17,17 +17,25 @@ function MarkCell({ mark, className }: { mark?: Mark; className?: string }) {
 
 export function RepStrip({ marks, len = REP_LEN, revision }: { marks: Mark[]; len?: number; revision?: string }) {
   const cells = Array.from({ length: len }, (_, i) => marks[marks.length - len + i]);
-  const signature = `${revision ?? ""}:${JSON.stringify(cells)}`;
-  const prev = useRef({ signature, cells });
+  const identity = revision ?? "";
+  const signature = `${identity}:${JSON.stringify(cells)}`;
+  const prev = useRef({ signature, identity, cells });
   const [slide, setSlide] = useState<{ oldest: Mark | undefined; key: string } | null>(null);
   useEffect(() => {
     if (prev.current.signature === signature) return;
-    const oldest = prev.current.cells[0];
-    prev.current = { signature, cells };
-    setSlide({ oldest, key: signature });
+    const previous = prev.current;
+    prev.current = { signature, identity, cells };
+    const appended = previous.identity === identity
+      && cells.at(-1) !== undefined
+      && cells.slice(0, -1).every((mark, i) => mark === previous.cells[i + 1]);
+    if (!appended) {
+      setSlide(null);
+      return;
+    }
+    setSlide({ oldest: previous.cells[0], key: signature });
     const timer = setTimeout(() => setSlide(null), 400);
     return () => clearTimeout(timer);
-  }, [signature]);
+  }, [identity, signature]);
   return (
     <div className="overflow-hidden [container-type:inline-size]" aria-label="Репутация">
       <div key={slide?.key ?? "still"} className={cn("grid gap-1", slide && "rep-shift")}

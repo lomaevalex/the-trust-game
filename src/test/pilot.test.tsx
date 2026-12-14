@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PlayerScreen } from "@/components/game/PlayerScreen";
-import { pointsWord } from "@/components/game/bits";
+import { pointsWord, RepStrip } from "@/components/game/bits";
 import { addPlayer, createRoom, gamesFor, playerMove, playerView, stagesFor, startGame, startRoom, type PlayerView } from "@/lib/game";
 import { archCheat, archCoop } from "@/lib/architects";
 
@@ -70,5 +70,17 @@ it("replaces choices with factual quotes and restores choices after the reveal",
   expect(screen.getByText(`«${archCheat(5,4,"Two")}»`)).toBeVisible();
   act(()=>vi.advanceTimersByTime(1200));
   expect(screen.getByRole("button",{name:/^Сотрудничать$/})).toBeVisible();
+  vi.useRealTimers();
+});
+
+it("animates reputation for a new mark but not for a game transition", () => {
+  vi.useFakeTimers();
+  const { container, rerender } = render(<RepStrip marks={[2, 3]} revision="0:Two" />);
+  rerender(<RepStrip marks={[2, 3]} revision="1:Two" />);
+  expect(container.querySelector(".rep-shift")).toBeNull();
+  rerender(<RepStrip marks={[2, 3, 0]} revision="1:Two" />);
+  expect(container.querySelector(".rep-shift")).not.toBeNull();
+  rerender(<RepStrip marks={[3, 0]} revision="1:Three" />);
+  expect(container.querySelector(".rep-shift")).toBeNull();
   vi.useRealTimers();
 });

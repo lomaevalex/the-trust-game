@@ -207,10 +207,13 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
           <>
             <div className="mt-4 rounded-xl border border-input bg-card px-1 py-3">
               <p className="text-center text-xs text-muted-foreground">Этап {cfg.stage} · Игра {cfg.n}/{games.length}{cfg.stage >= 4 && view.block !== null ? ` · Блок ${view.block + 1}` : ""}</p>
-              <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-1 font-display font-bold" data-testid="total-score">
-                <span className="whitespace-nowrap text-right text-[clamp(0.875rem,4.5vw,1.125rem)]">Вы набрали</span>
-                <span className="font-mono text-[clamp(2.5rem,13vw,3.25rem)] leading-none tracking-tighter tabular-nums">{view.total < 0 ? `−${Math.abs(view.total)}` : view.total}</span>
-                <span className="whitespace-nowrap text-left text-[clamp(0.875rem,4.5vw,1.125rem)]">{pointsWord(view.total)}</span>
+              <div className="relative mt-2 flex h-[clamp(2.5rem,13vw,3.25rem)] items-center justify-between gap-2 font-display font-bold" data-testid="total-score">
+                <span className="shrink-0 whitespace-nowrap text-[clamp(0.875rem,4.5vw,1.125rem)]" data-testid="total-score-prefix">Вы набрали</span>
+                <span className={cn(
+                  "absolute left-1/2 -translate-x-1/2 whitespace-nowrap font-mono leading-none tracking-tighter tabular-nums",
+                  `${view.total < 0 ? "-" : ""}${Math.abs(view.total)}`.length >= 4 ? "text-[clamp(2rem,10vw,2.5rem)]" : "text-[clamp(2.5rem,13vw,3.25rem)]",
+                )} data-testid="total-score-value">{view.total < 0 ? `−${Math.abs(view.total)}` : view.total}</span>
+                <span className="shrink-0 whitespace-nowrap text-[clamp(0.875rem,4.5vw,1.125rem)]" data-testid="total-score-suffix">{pointsWord(view.total)}</span>
               </div>
             </div>
 
@@ -226,7 +229,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                   {match.oppRep && (
                     <div className="mt-3">
                       <p className="mb-1 text-xs text-muted-foreground">Репутация {arch ? "коллеги" : "соперника"}</p>
-                      <RepStrip marks={match.oppRep} len={cfg.hist} revision={`${view.game}:${view.gameTurns.length}:${match.oppName}`} />
+                      <RepStrip marks={match.oppRep} len={cfg.hist} revision={`${view.game}:${match.oppName}`} />
                     </div>
                   )}
                 </div>
@@ -306,7 +309,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
             {view.game >= 1 && (
             <div className="mt-4 rounded-xl border border-input bg-card p-4">
               <p className="mb-1 text-xs text-muted-foreground">Ваша репутация</p>
-              <RepStrip marks={view.myRep ?? []} revision={`${view.game}:${view.gameTurns.length}`} />
+              <RepStrip marks={view.myRep ?? []} revision={`${view.game}`} />
             </div>
             )}
           </>

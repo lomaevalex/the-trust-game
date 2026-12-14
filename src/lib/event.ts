@@ -1,9 +1,9 @@
 // «Итоги 2026»: one permanent architects room driven by a phone remote and a control-room screen.
-import { createRoom, gamesFor, startGame, startRoom, type Phase, type Room } from "./game";
+import { createRoom, fillBots, gamesFor, MAX_PLAYERS, startGame, startRoom, type Phase, type Room } from "./game";
 
 export const EVENT_CODE = "ITOGI";
 export type EventRole = "host" | "remote";
-export type EventAction = "start" | "next" | "reset" | "qr";
+export type EventAction = "start" | "next" | "reset" | "qr" | "fill";
 
 /** Current step; every command names the step it moves from, so repeats are ignored. */
 export const stepOf = (r: { phase: Phase; game: number }) => `${r.phase}-${r.game}`;
@@ -36,6 +36,11 @@ export function eventCommand(
     if (typeof cmd.show !== "boolean" || !!room.qr === cmd.show) return { room, applied: false };
     room.qr = cmd.show;
     room.version++;
+    return { room, applied: true };
+  }
+  if (cmd.action === "fill") {
+    if (cmd.step !== stepOf(room) || room.phase !== "lobby" || room.players.length >= MAX_PLAYERS) return { room, applied: false };
+    fillBots(room, MAX_PLAYERS, now);
     return { room, applied: true };
   }
   if (cmd.step !== stepOf(room)) return { room, applied: false };

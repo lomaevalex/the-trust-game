@@ -132,14 +132,7 @@ function Train() {
           Пропустить ожидание
         </Button>
       }
-      finalAction={
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" asChild>
-            <a href="/">← На главную</a>
-          </Button>
-          <Button onClick={restart}>Сыграть снова</Button>
-        </div>
-      }
+      finalAction={<Button className="w-full" onClick={restart}>Сыграть снова</Button>}
     />
   );
 }
