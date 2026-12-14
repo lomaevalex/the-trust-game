@@ -40,6 +40,21 @@ describe("Pilot rules", () => {
     expect(playerView(r, 0, 1100).match?.oppRep).toEqual([3]);
     expect(playerView(r, 0, 1100).myRep).toEqual([-1]);
   });
+  it("keeps the same latest fifteen partner marks before and after acceptance", async () => {
+    const { playerAccept, tick } = await import("@/lib/game");
+    for (const theme of [undefined, "architects"] as const) {
+      const r = createRoom("PILOT", "h", 1, 1000);
+      if (theme) r.theme = theme;
+      addPlayer(r, "One", "a", null, 1000); addPlayer(r, "Two", "b", null, 1000);
+      r.players[1].marks = Array.from({ length: 20 }, (_, i) => ([2, 3, 0, -1, "s"] as const)[i % 5]);
+      startRoom(r); r.game = 3; startGame(r, 1000); tick(r, 2000);
+      const offered = playerView(r, 0, 2000).proposal?.oppRep;
+      expect(offered).toEqual(r.players[1].marks.slice(-15));
+      const id = playerView(r, 0, 2000).proposal?.id;
+      playerAccept(r, 0, true, 2100, id); playerAccept(r, 1, true, 2100, id);
+      expect(playerView(r, 0, 2100).match?.oppRep).toEqual(offered);
+    }
+  });
 });
 
 it("replaces choices with factual quotes and restores choices after the reveal", () => {

@@ -42,7 +42,7 @@ export function RepStrip({ marks, len = REP_LEN, revision }: { marks: Mark[]; le
 
 export function ScoreTurns({ turns }: { turns: Turn[] }) {
   const initial = useRef(turns.length);
-  return <div className="grid grid-cols-10 gap-1" aria-label="Результаты ходов">
+  return <div className="grid w-full grid-cols-10 gap-1" aria-label="Результаты ходов">
     {Array.from({ length: TURNS }, (_, i) => {
       const turn = turns[i];
       return <MarkCell key={i} mark={turn ? turn.t || turn.o === "none" ? "s" : turn.p : undefined}

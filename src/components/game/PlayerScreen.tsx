@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContaine
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { gamesFor, stagesFor, type GameTheme, type FinalStats, type LastTurn, type Move, type PlayerView } from "@/lib/game";
-import { Countdown, Legend, RepLegend, RepStrip, ScoreTurns, pointsWord, TurnRow, Leaderboard, MyRank } from "./bits";
+import { Countdown, Legend, RepLegend, RepStrip, ScoreTurns, pointsWord, Leaderboard, MyRank } from "./bits";
 import { cn } from "@/lib/utils";
 import { archCheat, archCoop } from "@/lib/architects";
 
@@ -208,9 +208,9 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
             <div className="mt-4 rounded-xl border border-input bg-card px-1 py-3">
               <p className="text-center text-xs text-muted-foreground">Этап {cfg.stage} · Игра {cfg.n}/{games.length}{cfg.stage >= 4 && view.block !== null ? ` · Блок ${view.block + 1}` : ""}</p>
               <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-1 font-display font-bold" data-testid="total-score">
-                <span className="whitespace-nowrap text-right text-[18px]">Вы набрали</span>
-                <span className="font-mono text-[52px] leading-none tracking-tighter tabular-nums">{view.total < 0 ? `−${Math.abs(view.total)}` : view.total}</span>
-                <span className="whitespace-nowrap text-left text-[18px]">{pointsWord(view.total)}</span>
+                <span className="whitespace-nowrap text-right text-[clamp(0.875rem,4.5vw,1.125rem)]">Вы набрали</span>
+                <span className="font-mono text-[clamp(2.5rem,13vw,3.25rem)] leading-none tracking-tighter tabular-nums">{view.total < 0 ? `−${Math.abs(view.total)}` : view.total}</span>
+                <span className="whitespace-nowrap text-left text-[clamp(0.875rem,4.5vw,1.125rem)]">{pointsWord(view.total)}</span>
               </div>
             </div>
 
@@ -294,7 +294,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
                     </div>
                   )}
                    <p className="font-semibold">Игра {cfg.n} завершена: {view.gameScore > 0 ? "+" : ""}{view.gameScore}</p>
-                  <div className="mt-3 flex justify-center">
+                  <div className="mt-3">
                     <ScoreTurns turns={view.gameTurns} />
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">Ждём окончания игры у остальных.</p>
@@ -420,14 +420,11 @@ function Final({ f, name, total, action }: { f: FinalStats; name: string; total:
         <div className="space-y-2">
           {byGame.map((turns, i) => (
             <div key={i} className="flex items-center gap-2">
-              <span className="w-8 font-mono text-xs text-muted-foreground">И{i + 1}</span>
-              <TurnRow turns={turns} />
-              <span className="ml-auto font-mono text-xs tabular-nums">{f.gameScores[i]}</span>
+              <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">И{i + 1}</span>
+              <div className="min-w-0 flex-1"><ScoreTurns turns={turns} /></div>
+              <span className="w-8 shrink-0 text-right font-mono text-xs tabular-nums">{f.gameScores[i]}</span>
             </div>
           ))}
-        </div>
-        <div className="mt-3">
-          <Legend />
         </div>
       </div>
       {action}
