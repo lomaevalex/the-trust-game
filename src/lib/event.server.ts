@@ -6,7 +6,7 @@ import type { Room } from "./game";
 /** Keys come from Amvera env vars ITOGI_HOST_KEY / ITOGI_REMOTE_KEY; unset keys never match. */
 export function roleFor(key: string | null): EventRole | null {
   if (!key) return null;
-  const h = process.env.ITOGI_HOST_KEY, r = process.env.ITOGI_REMOTE_KEY;
+  const h = process.env["ITOGI_HOST_KEY"], r = process.env["ITOGI_REMOTE_KEY"];
   if (h && key === h) return "host";
   if (r && key === r) return "remote";
   return null;
