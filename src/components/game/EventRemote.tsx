@@ -23,7 +23,7 @@ export function EventRemote({ eventKey }: { eventKey: string }) {
   const fails = useRef(0);
 
   const apply = (r: EventState) => { setS(r); setOffset(r.now - Date.now()); };
-  const load = useCallback(async () => apply(await eventGet<EventState>(eventKey)), [eventKey]);
+  const load = useCallback(async () => apply(await eventGet<EventState>(eventKey, "remote")), [eventKey]);
 
   useEffect(() => {
     let stop = false;
@@ -43,7 +43,7 @@ export function EventRemote({ eventKey }: { eventKey: string }) {
   const send = async (action: EventAction, extra: Record<string, unknown> = {}) => {
     if (!s) return;
     setBusy(true);
-    try { apply(await eventPost<EventState>({ key: eventKey, action, step: s.step, ...extra })); }
+    try { apply(await eventPost<EventState>({ key: eventKey, as: "remote", action, step: s.step, ...extra })); }
     catch { setOffline(true); }
     finally { setBusy(false); }
   };

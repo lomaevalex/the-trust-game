@@ -10,13 +10,15 @@ const Body = z.object({
   action: z.enum(["start", "next", "reset", "qr"]),
   step: z.string().max(40).optional(),
   show: z.boolean().optional(),
+  as: z.enum(["host", "remote"]).optional(),
 });
 
 export const Route = createFileRoute("/api/event")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const role = roleFor(new URL(request.url).searchParams.get("key"));
+        const q = new URL(request.url).searchParams;
+        const role = roleFor(q.get("key"), q.get("as"));
         if (!role) return json({ error: "forbidden" }, 403);
         const now = Date.now();
         return json(eventState(eventRoom(now), role, now));
@@ -28,7 +30,7 @@ export const Route = createFileRoute("/api/event")({
         } catch {
           return json({ error: "bad_request" }, 400);
         }
-        const role = roleFor(body.key);
+        const role = roleFor(body.key, body.as);
         if (!role) return json({ error: "forbidden" }, 403);
         const now = Date.now();
         const res = eventCommand(eventRoom(now), role, body, now, Math.floor(Math.random() * 2 ** 31));

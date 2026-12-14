@@ -37,8 +37,8 @@ export function nextDelay(failures: number, normal: number) {
   return 25_000 + Math.random() * 5000;
 }
 
-export function eventGet<T>(key: string): Promise<T> {
-  return call<T>(() => fetch(`/api/event?${new URLSearchParams({ key })}`, { cache: "no-store" }));
+export function eventGet<T>(key: string, as: "host" | "remote"): Promise<T> {
+  return call<T>(() => fetch(`/api/event?${new URLSearchParams({ key, as })}`, { cache: "no-store" }));
 }
 export function eventPost<T>(body: Record<string, unknown>): Promise<T> {
   return call<T>(() =>

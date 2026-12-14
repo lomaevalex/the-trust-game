@@ -48,7 +48,7 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
 
   useEffect(() => {
     if (eventKey) {
-      eventGet<{ room: string; hostToken: string }>(eventKey)
+      eventGet<{ room: string; hostToken: string }>(eventKey, "host")
         .then((r) => { setCode(r.room); setHost(r.hostToken); })
         .catch((e) => (e instanceof ApiError && e.status === 403 ? setInvalid("ITOGI") : setOffline(true)));
       return;
@@ -111,7 +111,7 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
     setBusy(true);
     try {
       if (eventKey && (action === "start" || action === "next" || action === "reset" || action === "qr"))
-        await eventPost({ key: eventKey, action, ...(view ? { step: stepOf(view) } : {}), ...extra });
+        await eventPost({ key: eventKey, as: "host", action, ...(view ? { step: stepOf(view) } : {}), ...extra });
       else await apiPost({ action, room: code, host, ...extra });
       await refresh(true);
     } finally {
