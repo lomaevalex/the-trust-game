@@ -162,7 +162,7 @@ export function Leaderboard({ rows, meId }: { rows: { id: number; name: string; 
         {rows.map((r, i) => (
           <div key={r.id} className={"flex items-center gap-2 rounded-md px-2 py-1 text-sm" + (r.id === meId ? " bg-accent font-semibold" : "")}>
             <span className="w-6 font-mono tabular-nums text-muted-foreground">{i + 1}</span>
-            <span className="min-w-0 flex-1 truncate">{r.name}</span>
+            <span className="min-w-0 flex-1 truncate">{r.name}{r.id === meId ? " (вы)" : ""}</span>
             <span className="shrink-0 text-xs text-muted-foreground">Блок {r.block + 1}</span>
             <span className="w-12 shrink-0 text-right font-mono tabular-nums">{r.total}</span>
           </div>

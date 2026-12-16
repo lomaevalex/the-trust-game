@@ -28,7 +28,7 @@ export const REP_LEN = 15;
 export const MAX_PLAYERS = 600;
 export const HOUSE = -1;
 export const PROPOSAL_TTL = 20_000;
-export const APP_VERSION = "v1.15";
+export const APP_VERSION = "v1.16";
 /** Reputation cell: points of a resolved turn, or "s" for a skipped turn (0 points, shown green). */
 export type Mark = number | "s";
 
@@ -357,7 +357,38 @@ function smallestBlock(room: Room): number {
   return best;
 }
 
-export function addPlayer(room: Room, name: string, token: string, bot: Arch | null, now: number): Player {
+/** Names are compared case-insensitively and without surrounding spaces. */
+export const nameKey = (name: string) => name.trim().toLowerCase();
+
+export type JoinResult =
+  | { ok: true; player: Player; reconnected: boolean }
+  | { ok: false; error: "name_required" | "name_taken" | "started" | "full" };
+
+/**
+ * Entry of a real player. A player is identified by token only: a known token restores
+ * that session whatever name is typed. A taken name is refused in the lobby and never
+ * hands out another player's token; after the start a name restores its registered
+ * player (new device), and nobody new gets in. Bots take no part in name checks.
+ */
+export function joinRoom(room: Room, rawName: string, token: string | undefined, newToken: () => string, now: number): JoinResult {
+  const byToken = token ? room.byToken.get(token) : undefined;
+  const own = byToken !== undefined ? room.players[byToken] : undefined;
+  if (own && own.bot === null) return { ok: true, player: own, reconnected: true };
+  const name = rawName.trim();
+  if (!name) return { ok: false, error: "name_required" };
+  const taken = room.byName.get(nameKey(name));
+  if (room.phase === "lobby") {
+    if (taken !== undefined) return { ok: false, error: "name_taken" };
+    if (room.players.length >= MAX_PLAYERS) return { ok: false, error: "full" };
+    return { ok: true, player: addPlayer(room, name, newToken(), null, now), reconnected: false };
+  }
+  const registered = taken !== undefined ? room.players[taken] : undefined;
+  if (registered) return { ok: true, player: registered, reconnected: true };
+  return { ok: false, error: "started" };
+}
+
+export function addPlayer(room: Room, rawName: string, token: string, bot: Arch | null, now: number): Player {
+  const name = rawName.trim();
   const p: Player = {
     id: room.players.length,
     name,
@@ -376,7 +407,7 @@ export function addPlayer(room: Room, name: string, token: string, bot: Arch | n
   // late joiner in a fixed-pair game: record empty turns at game end via done flag
   room.players.push(p);
   room.byToken.set(token, p.id);
-  if (!bot) room.byName.set(name.toLowerCase(), p.id);
+  if (!bot) room.byName.set(nameKey(name), p.id);
   room.version++;
   return p;
 }
@@ -807,6 +838,8 @@ export interface PlayerView {
   game: number;
   now: number;
   endsAt: number;
+  /** the player's id in the room — the only way to tell "me" apart */
+  id: number;
   name: string;
   total: number;
   gameScore: number;
@@ -1002,6 +1035,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
     game: room.game,
     now,
     endsAt: room.endsAt,
+    id: p.id,
     name: p.name,
     total: p.total,
     gameScore: p.gameScores[room.game] ?? 0,

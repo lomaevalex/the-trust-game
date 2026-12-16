@@ -200,7 +200,7 @@ export function PlayerScreen({ view, offset, onMove, onAccept, top, briefAction,
             <p className="mt-2 text-muted-foreground">Ждём, когда ведущий начнёт игру.</p>
           </div>
         ) : view.phase === "finished" && view.final ? (
-          <Final f={view.final} name={view.name} total={view.total} action={finalAction} />
+          <Final f={view.final} meId={view.id} name={view.name} total={view.total} action={finalAction} />
         ) : view.phase === "brief" ? (
           <Brief theme={view.theme} blocks={view.blocks} game={view.game} total={view.total} block={view.block} action={briefAction} />
         ) : (
@@ -363,7 +363,7 @@ function Brief({ game, total, block, action, theme, blocks }: { game: number; to
   );
 }
 
-function Final({ f, name, total, action }: { f: FinalStats; name: string; total: number; action?: ReactNode }) {
+function Final({ f, meId, name, total, action }: { f: FinalStats; meId: number; name: string; total: number; action?: ReactNode }) {
   let acc = 0;
   const personal = f.gameScores.map((s, i) => ({ g: `И${i + 1}`, v: (acc += s) }));
   const block = f.blockGame.map((v, i) => ({ g: `И${i + 1}`, v }));
@@ -383,8 +383,8 @@ function Final({ f, name, total, action }: { f: FinalStats; name: string; total:
         <Stat label="Место среди всех" value={`${f.rankAll} / ${f.totalPlayers}`} />
       </div>
       <BlockRating f={f} />
-      <Leaderboard rows={f.leaderboard} meId={f.leaderboard.find((r) => r.name === name)?.id} />
-      <MyRank rows={f.myRank ?? []} meId={f.myRank?.find((r) => r.name === name)?.id ?? -1} />
+      <Leaderboard rows={f.leaderboard} meId={meId} />
+      <MyRank rows={f.myRank ?? []} meId={meId} />
       <ChartCard title="Ваши баллы по играм">
         <LineChart data={personal}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />

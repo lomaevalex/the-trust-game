@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import {
-  addPlayer,
   endGame,
   fillBots,
   finishRoom,
   hostView,
+  joinRoom,
   MAX_PLAYERS,
   playerAccept,
   playerMove,
@@ -69,16 +69,14 @@ export const Route = createFileRoute("/api/room")({
         if (!room) return json({ error: "not_found" }, 404);
 
         if (body.action === "join") {
-          if (!body.name) return json({ error: "name_required" }, 400);
-          const existing = room.byName.get(body.name.toLowerCase());
-          if (existing !== undefined) {
-            const p = room.players[existing];
-            return json({ token: p.token, phase: room.phase, version: room.version, reconnected: true });
-          }
-          if (room.players.length >= MAX_PLAYERS) return json({ error: "full" }, 409);
-          if (room.phase !== "lobby") return json({ error: "started" }, 409);
-          const p = addPlayer(room, body.name, crypto.randomUUID(), null, now);
-          return json({ token: p.token, phase: room.phase, version: room.version });
+          const res = joinRoom(room, body.name ?? "", body.token, () => crypto.randomUUID(), now);
+          if (!res.ok) return json({ error: res.error }, res.error === "name_required" ? 400 : 409);
+          return json({
+            token: res.player.token,
+            phase: room.phase,
+            version: room.version,
+            ...(res.reconnected ? { reconnected: true } : {}),
+          });
         }
 
         if (body.action === "report") {

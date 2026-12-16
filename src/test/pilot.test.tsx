@@ -59,7 +59,7 @@ describe("Pilot rules", () => {
 
 it("replaces choices with factual quotes and restores choices after the reveal", () => {
   vi.useFakeTimers();
-  const base: PlayerView = { theme: "architects", phase: "playing", game: 5, now: 1000, endsAt: 121000, name: "One", total: 43, gameScore: 6, block: 1, blocks: 6, status: "match", match: { turn: 4, oppName: "Two", oppRep: [2,3], waiting: false, revealUntil: 0 }, gameTurns: Array.from({length:4},()=>({g:5,o:"cc",p:2})), last: null, myRep:[2,3], proposal:null, free:0, final:null };
+  const base: PlayerView = { theme: "architects", phase: "playing", game: 5, now: 1000, endsAt: 121000, id: 0, name: "One", total: 43, gameScore: 6, block: 1, blocks: 6, status: "match", match: { turn: 4, oppName: "Two", oppRep: [2,3], waiting: false, revealUntil: 0 }, gameTurns: Array.from({length:4},()=>({g:5,o:"cc",p:2})), last: null, myRep:[2,3], proposal:null, free:0, final:null };
   const props = { offset:0, onMove:()=>{}, onAccept:()=>{}, top:null };
   const { rerender } = render(<PlayerScreen {...props} view={base} />);
   expect(screen.getByRole("button", {name:/^Сотрудничать$/})).toBeVisible();
