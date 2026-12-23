@@ -30,21 +30,29 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Game logic lives in `src/lib/game.ts` as one engine used by both the server rooms (`src/lib/rooms.server.ts`, in-memory) and client-only training — keeps rules identical in both modes.
-- Online play goes through `/api/room` (GET status/full, POST create/join/start/next/skip/finish/fill/report/delete); players poll ~1 s during an active duel because of the 1-second reveal.
-- Deploy target is Amvera Node (nitro `node-server`, `npm start`), no external database.
-- Final player and host histograms use the same engine-derived global score range and ten bins, so all blocks are comparable.
-- Block charts use dedicated theme-aware block color tokens, keeping six series distinct without changing other chart roles.
-- Track resolved participant decisions per game in the shared engine for cooperation percentages; exclude house bots and timeout placeholders to match participant scoring.
-- Pace bot matches through engine timestamps in both modes; never fast-forward unplayed bot turns at game end, preserving realistic timing.
-- Host modes share `HostScreen` with distinct session-key prefixes, so identical gameplay stays in sync without restoring another mode's room.
 
-- Resolve mode-specific schedules and stage rules through `gamesFor` and `stagesFor` in the shared engine; engine deadlines, finalization, rules, and charts must use the same schedule.
-- Final standings (winner blocks, tie-aware top-3, craftiest, dense block ranks over non-empty blocks) are computed only in the engine and matched by block id, so host and player screens never disagree.
-- Reputation marks use `"s"` for skipped turns (green 0) distinct from mutual-cheat 0 (yellow); `endGame` fills unfinished turns with skips so every player has 10 per game.
-- Real players' decisions are logged in `room.log` by the engine and exported via `eventRecord` as one JSONL line per event to `$DATA_DIR` or `/data/strategies.jsonl` (`strategies.server.ts`, dedup by eventId); training sends through a localStorage outbox to `/api/strategies`, download needs the `DATA_EXPORT_KEY` server variable — keeps data across rooms and restarts without a database.
+> Do not rewrite or delete the rules in this section unless the user asks for it directly.
 
-- Keep pilot UI changes theme-scoped: shared score/turn/reveal components serve all modes, while architect vocabulary, quotes, block reveal, timer pulse and host return panel are gated by theme — prevents changes leaking to training or standard online play.
-- Reputation views read live marks; fixed match snapshots remain for decision logs — updates both strips without changing recorded partner context.
-- «Итоги 2026» (`/itogi/host`, `/itogi/remote`, `/api/event`) is a permanent architects room `ITOGI` flagged `event`, exempt from sweeps; one fixed public key `DKA2026` in `event.server.ts` for both links, the page sends its role as `as` (no secrecy needed, works without env setup); every advance command carries `stepOf(room)` and is ignored on mismatch (`src/lib/event.ts`) — makes double taps from phone and control room move exactly one step.
-- Player entry goes only through `joinRoom` in the engine (token restores the session, taken lobby name → `name_taken`, name-only restore after start); UI marks "me" by `PlayerView.id`, never by name — duplicate names once merged two phones into one player.
+### Requirements live in docs/
+- `docs/` is the source of truth for requirements. Before changing behaviour, read the matching file in `docs/requirements/` and `docs/modes.md`.
+- Handle every remark in the same commit as its code:
+  1. Requirements: new → new ID `TG-<AREA>-NNN`; changed → edit in place; removed → mark «Отменено в vX.Y»; never reuse an ID; state the modes and «Дано / Когда / Тогда» criteria.
+  2. `docs/CHANGELOG.md`: a new version listing the affected requirement IDs.
+  3. Tests: engine and API logic → an automated test with the requirement ID in its name; layout and animation → a manual check in `docs/test-plan.md`; update the coverage there.
+  4. ADR in `docs/decisions/` only for a decision with a trade-off or risk, never for cosmetics.
+  5. `docs/modes.md` when the change does not apply to every mode; `docs/discrepancies.md`: close the item or add one.
+- A purely visual change with no behaviour change needs only the CHANGELOG entry.
+- Rules below cover code structure only; behaviour is specified in `docs/` and not repeated here.
+
+### Code structure
+- One engine, `src/lib/game.ts`, serves server rooms (`src/lib/rooms.server.ts`, in-memory) and client-only training — keeps rules identical in every mode (ADR-0001, ADR-0002).
+- Deploy target is Amvera Node (nitro `node-server`, `npm start`), one process, no external database (ADR-0012).
+- Online play goes through `/api/room` with polling, no realtime (ADR-0003).
+- Mode schedules and stage rules come only from `gamesFor` and `stagesFor`; shared screens serve all modes and `theme` gates only architect vocabulary, quotes, block reveal and rule texts — stops a change leaking into another mode (ADR-0007).
+- Standings, prizes, ranks, histograms and cooperation shares are computed only in the engine and matched by id — host and player screens never disagree (ADR-0008).
+- Bot pacing runs on engine timestamps in every mode; never fast-forward unplayed bot turns (ADR-0005).
+- Player entry goes only through `joinRoom`; the UI marks "me" by `PlayerView.id`, never by name — duplicate names once merged two phones into one player (ADR-0011).
+- Reputation views read live marks; match snapshots stay only for decision logs.
+- Host modes share `HostScreen` with distinct session-key prefixes, so one mode never restores another mode's room.
+- Decisions of real players are logged by the engine and stored as JSONL without a database (`strategies.server.ts`, ADR-0009).
+- «Итоги 2026» uses `/api/event` and `src/lib/event.ts`: a permanent room with step-checked commands, so a double tap moves exactly one step (ADR-0010).
