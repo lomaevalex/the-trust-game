@@ -40,19 +40,41 @@ describe.each([["online", undefined], ["architects / Итоги 2026", "architec
     }
     expect(r.players).toHaveLength(2);
   });
-  it("after the start a name restores its registered player and nobody new gets in", () => {
+  it("TG-JOIN-017: after the start a second device with the same name cannot control a registered player", () => {
     const r = room(theme);
-    const a = join(r, "Ваня");
+    const yuri = join(r, "Юрий");
     join(r, "Петя");
+    if (!yuri.ok) throw new Error("join failed");
     startRoom(r);
     startGame(r, 2000);
-    if (!a.ok) throw new Error("join failed");
-    const back = join(r, " ваня");
-    expect(back).toMatchObject({ ok: true, reconnected: true });
-    if (back.ok) expect(back.player.id).toBe(a.player.id);
+    const version = r.version;
+    // another phone, no saved token, the same name in any spelling
+    for (const name of ["Юрий", " юрий ", "ЮРИЙ"]) {
+      const second = join(r, name);
+      expect(second).toEqual({ ok: false, error: "started" });
+      expect(JSON.stringify(second)).not.toContain(yuri.player.token);
+    }
+    // an unknown token with a registered name is refused as well
+    expect(join(r, "Юрий", "чужой-токен")).toEqual({ ok: false, error: "started" });
     expect(join(r, "Новый")).toEqual({ ok: false, error: "started" });
-    expect(join(r, "Новый", "чужой-токен")).toEqual({ ok: false, error: "started" });
     expect(r.players).toHaveLength(2);
+    expect(r.version).toBe(version);
+    expect([...r.byToken.entries()].filter(([, id]) => id === yuri.player.id).map(([t]) => t)).toEqual([yuri.player.token]);
+    // Yuri's own phone still gets back with its saved token, whatever name it sends
+    for (const name of ["Юрий", "", "Кто-то"]) {
+      const back = join(r, name, yuri.player.token);
+      expect(back).toMatchObject({ ok: true, reconnected: true });
+      if (back.ok) expect([back.player.id, back.player.token]).toEqual([yuri.player.id, yuri.player.token]);
+    }
+  });
+  it("TG-JOIN-017: the refusal holds in every phase after the lobby", () => {
+    const r = room(theme);
+    join(r, "Юрий");
+    startRoom(r);
+    expect(r.phase).toBe("brief");
+    expect(join(r, "Юрий")).toEqual({ ok: false, error: "started" });
+    r.phase = "finished";
+    expect(join(r, "Юрий")).toEqual({ ok: false, error: "started" });
   });
   it("keeps bots out of name checks and never hands out a bot", () => {
     const r = room(theme);

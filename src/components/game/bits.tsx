@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { Mark, Outcome, Turn } from "@/lib/game";
+import type { Mark, Turn } from "@/lib/game";
 import { REP_LEN, TURNS } from "@/lib/game";
 import { cn } from "@/lib/utils";
 
@@ -91,50 +91,27 @@ export function RepLegend() {
   );
 }
 
-export const OUTCOME_LABEL: Record<Outcome, string> = {
-  cc: "Взаимное сотрудничество",
-  cd: "Вас обманули",
-  dc: "Вы обманули",
-  dd: "Взаимный обман",
-  none: "Без пары",
-};
+const TURN_LEGEND: [Mark, string][] = [
+  [3, "вы обманули, партнёр сотрудничал"],
+  [2, "взаимное сотрудничество"],
+  [0, "взаимный обман"],
+  ["s", "пропущенный ход или нет пары"],
+  [-1, "вас обманули"],
+];
 
-export function OutcomeDot({ o, t, className }: { o?: Outcome; t?: 1; className?: string }) {
-  return (
-    <span
-      title={o ? OUTCOME_LABEL[o] + (t ? " (тайм-аут)" : "") : "Впереди"}
-      className={cn(
-        "inline-block size-4 rounded-full border",
-        !o && "border-dashed border-input",
-        o === "cc" && "border-success bg-success",
-        o === "dc" && "border-destructive bg-destructive",
-        o === "cd" && "border-2 border-destructive bg-transparent",
-        o === "dd" && (t ? "border-muted-foreground/40 bg-muted" : "border-muted-foreground bg-muted-foreground"),
-        o === "none" && "border-input bg-muted",
-        className,
-      )}
-    />
-  );
-}
-
-export function TurnRow({ turns }: { turns: Turn[] }) {
-  return (
-    <div className="flex gap-1.5">
-      {Array.from({ length: TURNS }, (_, i) => (
-        <OutcomeDot key={i} o={turns[i]?.o} t={turns[i]?.t} />
-      ))}
-    </div>
-  );
-}
-
+/** Turn outcomes shown with the same coloured score cells as the turn row. */
 export function Legend() {
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      {(["cc", "dc", "cd", "dd", "none"] as Outcome[]).map((o) => (
-        <span key={o} className="flex items-center gap-1.5">
-          <OutcomeDot o={o} className="size-3" /> {OUTCOME_LABEL[o]}
-        </span>
-      ))}
+    <div>
+      <p className="mb-1 text-xs font-semibold">Баллы за ход</p>
+      <div className="grid gap-1 text-xs text-muted-foreground">
+        {TURN_LEGEND.map(([m, label]) => (
+          <span key={String(m)} className="flex min-w-0 items-center gap-2">
+            <MarkCell mark={m} className="size-5 shrink-0 text-[10px]" />
+            <span className="min-w-0">{label}</span>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

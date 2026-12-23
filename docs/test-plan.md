@@ -1,14 +1,14 @@
 # План тестирования
 
-Соответствие требований существующим автотестам в `src/test/` на версии v1.16. Запуск: `npm test` (`vitest run`). На момент составления: 8 файлов, 92 теста, все проходят.
+Соответствие требований существующим автотестам в `src/test/` на версии v1.17. Запуск: `npm test` (`vitest run`). На 23.12.2026: 9 файлов, 97 тестов, все проходят.
 
 ## Сводка
 
-- Действующих требований: **159**
-- Покрыто автотестом: **50**
+- Действующих требований: **164**
+- Покрыто автотестом: **53**
 - Покрыто частично: **28**
-- Без автотеста: **81**
-- Запланировано в v1.17 (кода и тестов ещё нет): **11** — см. раздел «Запланированные требования»
+- Без автотеста: **83**
+- Отменено: **6** (TG-JOIN-007; TG-EVT-019…022 и TG-DATA-010 — раздел «Итоги 2026» больше не развивается) — см. раздел «Отменённые требования»
 
 Тесты проверяют движок (`game.ts`, `event.ts`), запись стратегий и отдельные компоненты (кнопки хода, итог хода, лента репутации). Маршруты API, сетевой клиент, экран ведущего, пульт и вёрстка автотестами не покрыты: их проверяли вручную сценариями в браузере, которые в репозиторий не входят.
 
@@ -18,12 +18,13 @@
 |---|---|---|
 | `game.test.ts` | 21 | выплаты, боты, пары внутри блока, прогон на 600, отказы, призы, гистограммы, темп ботов, расписания |
 | `qa.test.ts` | 21 | QA-правки v1.8: победители, ТОП-3, «Самый хитрый», места блоков, пропуски, вход после старта, согласие, фразы, склонение, данные о стратегиях |
-| `join.test.ts` | 12 | идентификация игроков (6 сценариев × 2 темы) |
+| `join.test.ts` | 14 | идентификация игроков (7 сценариев × 2 темы), включая TG-JOIN-017 |
 | `event.test.ts` | 6 | команды «Итогов 2026»: шаги, сброс, кнопка пульта, QR, заполнение ботами |
 | `pilot.test.tsx` | 26 | склонение «балл», расписание и тексты архитекторов, репутация, итог хода, анимация ленты |
 | `buttons.test.tsx` | 2 | надписи кнопок хода |
 | `rank.test.ts` | 3 | блок «Ваше место в рейтинге» |
 | `app-routing.test.tsx` | 1 | главная страница находится маршрутизатором |
+| `v117.test.ts` | 3 | правки v1.17: «Самый хитрый» в правилах, число блоков у ведущего, Cache-Control |
 
 ## Требование → тесты
 
@@ -37,8 +38,8 @@
 | TG-JOIN-004 | Token восстанавливает сессию при любом имени | да | `join.test.ts` › player identity (…) › a reload with the saved token returns the same player, whatever name is typed |
 | TG-JOIN-005 | Клиент хранит и отправляет token | нет | — |
 | TG-JOIN-006 | F5 возвращает в игру без ввода имени | нет | — |
-| TG-JOIN-007 | После старта имя возвращает зарегистрированного игрока | да | `join.test.ts` › player identity (…) › after the start a name restores its registered player and nobody new gets in |
-| TG-JOIN-008 | Новых игроков после старта не пускают | да | `join.test.ts` › player identity (…) › after the start a name restores its registered player and nobody new gets in |
+| TG-JOIN-007 | После старта имя возвращает зарегистрированного игрока | отменено в v1.17 | — (заменено TG-JOIN-017) |
+| TG-JOIN-008 | Новых игроков после старта не пускают | да | `join.test.ts` › player identity (…) › TG-JOIN-017: after the start a second device with the same name cannot control a registered player |
 | TG-JOIN-009 | Боты не участвуют в проверке имён | да | `join.test.ts` › player identity (…) › keeps bots out of name checks and never hands out a bot |
 | TG-JOIN-010 | Комната вмещает до 600 участников | нет | — |
 | TG-JOIN-011 | Неизвестный token сбрасывается | нет | — |
@@ -47,6 +48,7 @@
 | TG-JOIN-014 | Код комнаты без учёта регистра | нет | — |
 | TG-JOIN-015 | Отметка «(вы)» по id | частично | `join.test.ts` › player identity (…) › tells the player screen who they are by id |
 | TG-JOIN-016 | Пустое имя не принимается | нет | — |
+| TG-JOIN-017 | После старта вход только по сохранённому token | да | `join.test.ts` › player identity (…) › TG-JOIN-017: after the start a second device with the same name cannot control a registered player<br>`join.test.ts` › player identity (…) › TG-JOIN-017: the refusal holds in every phase after the lobby |
 
 ### Матчи и очки
 
@@ -150,6 +152,8 @@
 | TG-PLAY-024 | Тренировка: шапка | нет | — |
 | TG-PLAY-025 | Страницы ошибок на русском | нет | — |
 | TG-PLAY-026 | Тексты правил по режимам | да | `pilot.test.tsx` › Pilot rules › gives only architects two minutes for game one<br>`pilot.test.tsx` › Pilot rules › removes tie explanations only from architect rules |
+| TG-PLAY-027 | «Как играть»: легенда исходов цветными ячейками | нет | — (ручная проверка) |
+| TG-PLAY-028 | Правила этапа 4 упоминают приз «Самый хитрый» во всех режимах | да | `v117.test.ts` › v1.17 fixes › TG-PLAY-028: stage 4 rules mention «Самый хитрый» in every mode |
 
 ### Ведущий
 
@@ -172,6 +176,8 @@
 | TG-HOST-015 | Опрос ведущего | нет | — |
 | TG-HOST-016 | Главная страница | частично | `app-routing.test.tsx` › App routing › matches a page for / instead of falling back to not found |
 | TG-HOST-017 | «Новая игра» | нет | — |
+| TG-HOST-018 | Фактическое число блоков у ведущего | да | `v117.test.ts` › v1.17 fixes › TG-HOST-018: the host view reports the number of blocks actually formed |
+| TG-HOST-019 | Текст карточки тренировки | нет | — (ручная проверка) |
 
 ### Аппаратная и пульт («Итоги 2026»)
 
@@ -203,7 +209,7 @@
 | TG-QR-001 | QR на белой подложке | нет | — |
 | TG-QR-002 | Панель «Вернуть игроков в игру» | нет | — |
 | TG-QR-003 | QR возврата в «Итогах 2026» | да | `event.test.ts` › Итоги 2026 remote › stores QR visibility on the room and ignores repeats |
-| TG-QR-004 | Возврат по QR | частично | `join.test.ts` › player identity (…) › a reload with the saved token returns the same player, whatever name is typed<br>`join.test.ts` › player identity (…) › after the start a name restores its registered player and nobody new gets in |
+| TG-QR-004 | Возврат по QR | частично | `join.test.ts` › player identity (…) › a reload with the saved token returns the same player, whatever name is typed<br>`join.test.ts` › player identity (…) › TG-JOIN-017: after the start a second device with the same name cannot control a registered player |
 | TG-QR-005 | QR «Итогов 2026» ведёт в постоянную комнату | нет | — |
 
 ### Телеметрия: данные о стратегиях
@@ -240,26 +246,32 @@
 | TG-LOAD-014 | Тренировка на устройстве | нет | — |
 | TG-LOAD-015 | Снимки для графиков | нет | — |
 | TG-LOAD-016 | Контракт `/api/room` | нет | — |
+| TG-LOAD-017 | Cache-Control для HTML и ассетов | да | `v117.test.ts` › v1.17 fixes › TG-LOAD-017: HTML is never cached, hashed build files are cached forever, API answers are left alone |
 
-## Запланированные требования (v1.17)
+## Ручные проверки v1.17
 
-Тесты появляются в том же коммите, что и код. Для логики движка и API — автотест с ID требования в названии; для вёрстки, текста и анимации — ручная проверка по критериям приёмки требования.
+Для вёрстки, текста и сборки. Выполнены 23.12.2026 сценарием в браузере (Playwright, сервер разработки) и запросами к собранному серверу `node .output/server/index.mjs`.
 
-| Требование | Название | Проверка | Где |
+| Требование | Что проверить | Результат 23.12.2026 |
+|---|---|---|
+| TG-JOIN-017 | После старта второй телефон без token вводит «Юрий»: сообщение «Игра уже началась. Вернуться можно только с телефона, с которого вы вошли.», форма входа остаётся; первый телефон после перезагрузки возвращается в игру без ввода имени. На собранном сервере: join « юрий » без token и с чужим token → 409 `started`, со своим token → `reconnected: true`. | пройдено (393 и 320 px) |
+| TG-PLAY-027 | «Как играть» на 320 px: заголовок «Баллы за ход», ячейки +3, +2, 0, 0, −1 с подписями, кружков нет, горизонтальной прокрутки нет. Проверено на этапе 1; на этапах 2–4 та же легенда стоит над легендой репутации. | пройдено на этапе 1 (320 px) |
+| TG-HOST-018 | 7 игроков → 3 блока: в паузе перед игрой 6 у ведущего «3 скрытых блока», во время игры панель «Баллы по 3 блокам» и 3 линии в легенде графика. Вариант с 6 блоками проверен только автотестом. | пройдено для 3 блоков (1280 px) |
+| TG-HOST-019 | Главная: в карточке «Тренировка» текст «Вы и 599 ботов в 6 блоках. Все 9 игр по таймеру.», в подвале v1.17. | пройдено |
+| TG-LOAD-017 | Сборка для Amvera (`nitro node-server`): `/`, `/play`, `/itogi`, страница 404 — `no-cache, no-store, must-revalidate`; файл из `/assets/` — `public, max-age=31536000, immutable`; `/api/room` — `no-store`. | пройдено |
+
+A-11 (удаление мёртвого кода): поиск по `src/` не находит `TurnRow`, `OutcomeDot`, `smallestBlock`; в `addPlayer` нет ветки вне лобби; все тесты проходят. `trust-itogi` остаётся в `itogi.host.tsx` — код «Итогов 2026» не меняется.
+
+## Отменённые требования
+
+| Требование | Название | Причина | Тесты |
 |---|---|---|---|
-| TG-JOIN-017 | После старта вход только по сохранённому token | автотест, движок | `join.test.ts` › «TG-JOIN-017 …»; существующий тест «after the start a name restores its registered player…» переписывается |
-| TG-PLAY-027 | «Как играть»: легенда цветными ячейками | ручная, браузер 320 и 393 px | открыть «Как играть» на этапах 1 и 2: ячейки +3, +2, 0, −1, кружков нет |
-| TG-PLAY-028 | Правила этапа 4 упоминают «Самого хитрого» | автотест, движок | `pilot.test.tsx` › «TG-PLAY-028 …» по `stagesFor` |
-| TG-HOST-018 | Фактическое число блоков у ведущего | автотест, движок + ручная | тест «TG-HOST-018 …» по `hostView`; вручную — подписи при 3 и 6 блоках |
-| TG-HOST-019 | Текст карточки тренировки | ручная | главная: в карточке нет «мгновенно» и «без интернета» |
-| TG-EVT-019 | «Начать мероприятие» показывает правила этапа 1 | автотест, движок | `event.test.ts` › «TG-EVT-019 …»; тесты `start` для TG-EVT-007 переписываются |
-| TG-EVT-020 | «Завершить игру» и «Дополнить ботами» с шагом | автотест, движок | `event.test.ts` › «TG-EVT-020 …» |
-| TG-EVT-021 | Сброс лобби с экрана аппаратной | автотест, движок + ручная | `event.test.ts` › «TG-EVT-021 …» (роль `host` в лобби); вручную — удержание кнопки |
-| TG-EVT-022 | Текст `/itogi` без «персональных ссылок» | ручная | страница `/itogi` |
-| TG-DATA-010 | Режим `itogi` в записи стратегий | автотест, движок | тест «TG-DATA-010 …» по `eventRecord` |
-| TG-LOAD-017 | Cache-Control для HTML и ассетов | автотест, API | тест «TG-LOAD-017 …» по ответам сервера |
-
-A-11 (удаление мёртвого кода) требования не имеет: проверяется поиском по `src/` и полным прогоном тестов.
+| TG-JOIN-007 | После старта имя возвращает зарегистрированного игрока | отменено в v1.17, заменено TG-JOIN-017 | прежний тест заменён тестами TG-JOIN-017 |
+| TG-EVT-019 | «Начать мероприятие» показывает правила этапа 1 | раздел «Итоги 2026» больше не развивается; не реализовано | не пишутся; TG-EVT-007 и его тест действуют |
+| TG-EVT-020 | «Завершить игру» и «Дополнить ботами» с шагом | то же | не пишутся |
+| TG-EVT-021 | Сброс лобби с экрана аппаратной | то же | не пишутся |
+| TG-EVT-022 | Текст `/itogi` без «персональных ссылок» | то же | не пишутся |
+| TG-DATA-010 | Режим `itogi` в записи стратегий | то же | не пишутся |
 
 ## Требования без автотестов
 
@@ -322,6 +334,7 @@ A-11 (удаление мёртвого кода) требования не им
 - TG-PLAY-023 — Темы оформления
 - TG-PLAY-024 — Тренировка: шапка
 - TG-PLAY-025 — Страницы ошибок на русском
+- TG-PLAY-027 — «Как играть»: легенда исходов цветными ячейками (ручная проверка выполнена)
 
 ### Ведущий (компонент / браузер)
 
@@ -338,6 +351,7 @@ A-11 (удаление мёртвого кода) требования не им
 - TG-HOST-014 — Нет скачивания данных в интерфейсе
 - TG-HOST-015 — Опрос ведущего
 - TG-HOST-017 — «Новая игра»
+- TG-HOST-019 — Текст карточки тренировки (ручная проверка выполнена)
 
 ### Аппаратная и пульт («Итоги 2026») (API / браузер)
 
@@ -455,7 +469,8 @@ A-11 (удаление мёртвого кода) требования не им
 | `join.test.ts` › player identity (online | architects / Итоги 2026) › refuses a taken name in the lobby, ignoring case and outer spaces | TG-JOIN-002, TG-JOIN-003 |
 | `join.test.ts` › player identity (…) › gives two different names two different players and tokens | TG-JOIN-001 |
 | `join.test.ts` › player identity (…) › a reload with the saved token returns the same player, whatever name is typed | TG-JOIN-004, TG-QR-004 |
-| `join.test.ts` › player identity (…) › after the start a name restores its registered player and nobody new gets in | TG-JOIN-007, TG-JOIN-008, TG-QR-004 |
+| `join.test.ts` › player identity (…) › TG-JOIN-017: after the start a second device with the same name cannot control a registered player | TG-JOIN-017, TG-JOIN-008, TG-QR-004 |
+| `join.test.ts` › player identity (…) › TG-JOIN-017: the refusal holds in every phase after the lobby | TG-JOIN-017 |
 | `join.test.ts` › player identity (…) › keeps bots out of name checks and never hands out a bot | TG-JOIN-009 |
 | `join.test.ts` › player identity (…) › tells the player screen who they are by id | TG-JOIN-015 |
 | `event.test.ts` › Итоги 2026 remote › a repeated or simultaneous start moves the game exactly one step | TG-EVT-007, TG-EVT-012 |
@@ -478,3 +493,6 @@ A-11 (удаление мёртвого кода) требования не им
 | `rank.test.ts` › rankWindow › neighbours around 25th | TG-BLOCK-013 |
 | `rank.test.ts` › rankWindow › last place shows three last | TG-BLOCK-013 |
 | `app-routing.test.tsx` › App routing › matches a page for / instead of falling back to not found | TG-HOST-016 |
+| `v117.test.ts` › v1.17 fixes › TG-PLAY-028: stage 4 rules mention «Самый хитрый» in every mode | TG-PLAY-028, TG-PLAY-026 |
+| `v117.test.ts` › v1.17 fixes › TG-HOST-018: the host view reports the number of blocks actually formed | TG-HOST-018, TG-BLOCK-002 |
+| `v117.test.ts` › v1.17 fixes › TG-LOAD-017: HTML is never cached, hashed build files are cached forever, API answers are left alone | TG-LOAD-017 |

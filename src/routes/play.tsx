@@ -121,7 +121,7 @@ function Play() {
       if (e instanceof ApiError && e.status === 404) setMissing(true);
       else if (e instanceof ApiError && e.code === "name_taken") setErr("Это имя уже занято — добавьте первую букву фамилии");
       else if (e instanceof ApiError && e.code === "full") setErr("Комната заполнена (600 игроков).");
-      else if (e instanceof ApiError && e.code === "started") setErr("Игра уже началась.");
+      else if (e instanceof ApiError && e.code === "started") setErr("Игра уже началась. Вернуться можно только с телефона, с которого вы вошли.");
       else setErr("Не удалось подключиться. Попробуйте ещё раз.");
     }
   };
@@ -173,7 +173,7 @@ function Play() {
       >
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">Эволюция доверия</p>
         <h1 className="mt-3 text-3xl font-bold">Комната {room}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Введите имя. Если игра уже идёт — то же имя вернёт вас в неё.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Введите имя. Вернуться в игру можно только с этого телефона: имя не понадобится.</p>
         <Input className="mt-6 h-12 w-full text-base" placeholder="Ваше имя" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
         <Button type="submit" size="lg" className="mt-4 w-full" disabled={!name.trim()}>

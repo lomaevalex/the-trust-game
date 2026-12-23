@@ -19,7 +19,7 @@ import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { Countdown } from "@/components/game/bits";
 import { ApiError, apiGet, apiPost, eventGet, eventPost, jitter, nextDelay } from "@/lib/api";
 import { stepOf } from "@/lib/event";
-import { cooperationPercent, BLOCKS, gamesFor, stagesFor, MAX_PLAYERS, type HostView } from "@/lib/game";
+import { blocksPanelTitle, cooperationPercent, BLOCKS, gamesFor, stagesFor, MAX_PLAYERS, type HostView } from "@/lib/game";
 
 const BLOCK_COLORS = Array.from({ length: 6 }, (_, i) => `var(--block-${i + 1})`);
 const tip = { background: "var(--popover)", border: "1px solid var(--border)", fontSize: 12 };
@@ -151,7 +151,7 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
   const link = `${origin}/play?room=${view.code}`;
   const total = view.humans.length + view.bots;
   const games = gamesFor(view.theme);
-  const stages = stagesFor(view.theme);
+  const stages = stagesFor(view.theme, view.blocksFormed);
   const cfg = games[view.game];
 
   const header = (right: React.ReactNode) => (
@@ -375,14 +375,14 @@ export function HostScreen({ sessionKey = "trust", title = "Эволюция д�
               <Area dataKey="min" name="Минимум" stroke="var(--destructive)" fill="transparent" strokeDasharray="4 4" />
             </AreaChart>
           </Panel>
-          {stage4 && <Panel title="Баллы по 6 блокам">
+          {stage4 && <Panel title={blocksPanelTitle(view.blocksFormed)}>
               <LineChart data={blocks}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="t" hide />
                 <YAxis fontSize={11} width={44} stroke="var(--muted-foreground)" />
                 <Tooltip contentStyle={tip} />
                 <RLegend />
-                {BLOCK_COLORS.map((c, i) => (
+                {BLOCK_COLORS.slice(0, view.blocksFormed).map((c, i) => (
                   <Line key={i} dataKey={`b${i + 1}`} name={`Блок ${i + 1}`} stroke={c} dot={false} strokeWidth={2} />
                 ))}
               </LineChart>

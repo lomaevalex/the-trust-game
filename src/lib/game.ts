@@ -28,7 +28,7 @@ export const REP_LEN = 15;
 export const MAX_PLAYERS = 600;
 export const HOUSE = -1;
 export const PROPOSAL_TTL = 20_000;
-export const APP_VERSION = "v1.16";
+export const APP_VERSION = "v1.17";
 /** Reputation cell: points of a resolved turn, or "s" for a skipped turn (0 points, shown green). */
 export type Mark = number | "s";
 
@@ -88,7 +88,7 @@ export const STAGES: Record<number, { title: string; text: string[] }> = {
     title: "Этап 4. Блоки игроков",
     text: [
       "Раскрываем секрет: с самого начала все игроки были разделены на 6 скрытых блоков, и пары составлялись только внутри своего блока. Сумма баллов блока: равна сумме баллов всех его игроков.",
-      "Условие победы: побеждает блок с максимальной суммой баллов, а при равенстве — все такие блоки. В каждом блоке-победителе награждаются ТОП-3 игрока — самые мудрые из самого сотрудничающего блока; при равных баллах призёров может быть больше трёх.",
+      "Условие победы: побеждает блок с максимальной суммой баллов, а при равенстве — все такие блоки. В каждом блоке-победителе награждаются ТОП-3 игрока — самые мудрые из самого сотрудничающего блока; при равных баллах призёров может быть больше трёх. Отдельный приз «Самый хитрый» — игрокам с абсолютным максимумом баллов вне блоков-победителей.",
       "Формат раундов: Игры 6–9 проходят по правилам выбора партнёра, длительность каждой — 1 минута.",
     ],
   },
@@ -116,6 +116,11 @@ const ARCHITECT_STAGES: typeof STAGES = {
 /** Mode-specific schedule shared by the engine and all game screens. */
 export function gamesFor(theme?: GameTheme): GameCfg[] {
   return theme === "architects" ? ARCHITECT_GAMES : GAMES;
+}
+
+/** Host panel title: "Баллы по 6 блокам", "Баллы по 1 блоку". */
+export function blocksPanelTitle(n: number): string {
+  return `Баллы по ${n} ${n % 10 === 1 && n % 100 !== 11 ? "блоку" : "блокам"}`;
 }
 
 /** "6 скрытых блоков", "2 скрытых блока", "1 скрытый блок". */
@@ -347,16 +352,6 @@ export function createRoom(code: string, hostToken: string, seed: number, now: n
   };
 }
 
-function smallestBlock(room: Room): number {
-  const c = new Array(BLOCKS).fill(0);
-  for (const p of room.players) c[p.block]++;
-  const nb = Math.max(1, c.filter((x) => x > 0).length);
-  if (nb < BLOCKS) c.fill(Infinity, nb);
-  let best = 0;
-  for (let i = 1; i < BLOCKS; i++) if (c[i] < c[best]) best = i;
-  return best;
-}
-
 /** Names are compared case-insensitively and without surrounding spaces. */
 export const nameKey = (name: string) => name.trim().toLowerCase();
 
@@ -366,9 +361,10 @@ export type JoinResult =
 
 /**
  * Entry of a real player. A player is identified by token only: a known token restores
- * that session whatever name is typed. A taken name is refused in the lobby and never
- * hands out another player's token; after the start a name restores its registered
- * player (new device), and nobody new gets in. Bots take no part in name checks.
+ * that session whatever name is typed. A taken name is refused in the lobby. After the
+ * start only the saved token gets in: a name without it is refused even when it matches a
+ * registered player, so two devices never control one player (TG-JOIN-017). A token is
+ * never handed out by name. Bots take no part in name checks.
  */
 export function joinRoom(room: Room, rawName: string, token: string | undefined, newToken: () => string, now: number): JoinResult {
   const byToken = token ? room.byToken.get(token) : undefined;
@@ -376,17 +372,13 @@ export function joinRoom(room: Room, rawName: string, token: string | undefined,
   if (own && own.bot === null) return { ok: true, player: own, reconnected: true };
   const name = rawName.trim();
   if (!name) return { ok: false, error: "name_required" };
-  const taken = room.byName.get(nameKey(name));
-  if (room.phase === "lobby") {
-    if (taken !== undefined) return { ok: false, error: "name_taken" };
-    if (room.players.length >= MAX_PLAYERS) return { ok: false, error: "full" };
-    return { ok: true, player: addPlayer(room, name, newToken(), null, now), reconnected: false };
-  }
-  const registered = taken !== undefined ? room.players[taken] : undefined;
-  if (registered) return { ok: true, player: registered, reconnected: true };
-  return { ok: false, error: "started" };
+  if (room.phase !== "lobby") return { ok: false, error: "started" };
+  if (room.byName.has(nameKey(name))) return { ok: false, error: "name_taken" };
+  if (room.players.length >= MAX_PLAYERS) return { ok: false, error: "full" };
+  return { ok: true, player: addPlayer(room, name, newToken(), null, now), reconnected: false };
 }
 
+/** Players are added only in the lobby; startRoom deals the blocks. */
 export function addPlayer(room: Room, rawName: string, token: string, bot: Arch | null, now: number): Player {
   const name = rawName.trim();
   const p: Player = {
@@ -394,17 +386,16 @@ export function addPlayer(room: Room, rawName: string, token: string, bot: Arch 
     name,
     token,
     bot,
-    block: room.phase === "lobby" ? 0 : smallestBlock(room),
+    block: 0,
     total: 0,
     gameScores: new Array(gamesFor(room.theme).length).fill(0),
     hist: [],
     marks: [],
     matchId: null,
     propId: null,
-    done: room.phase === "playing" && gamesFor(room.theme)[room.game].kind !== "choice",
+    done: false,
     poolSince: now,
   };
-  // late joiner in a fixed-pair game: record empty turns at game end via done flag
   room.players.push(p);
   room.byToken.set(token, p.id);
   if (!bot) room.byName.set(nameKey(name), p.id);
@@ -1060,6 +1051,8 @@ export interface HostView {
   qr?: boolean;
   code: string;
   blocks: number;
+  /** Blocks that actually hold players (after the start it can be fewer than `blocks`). */
+  blocksFormed: number;
   phase: Phase;
   game: number;
   now: number;
@@ -1114,6 +1107,7 @@ export function hostView(room: Room, now: number): HostView {
     ...(room.event ? { qr: !!room.qr } : {}),
     code: room.code,
     blocks: room.blocks,
+    blocksFormed: usedBlocks(room).length,
     phase: room.phase,
     game: room.game,
     now,
