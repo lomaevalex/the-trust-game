@@ -39,8 +39,9 @@ use the editor.
   1. Requirements: new → new ID `TG-<AREA>-NNN`; changed → edit in place; removed → mark «Отменено в vX.Y»; never reuse an ID; state the modes and «Дано / Когда / Тогда» criteria.
   2. `docs/CHANGELOG.md`: a new version listing the affected requirement IDs.
   3. Tests: engine and API logic → an automated test with the requirement ID in its name; layout and animation → a manual check in `docs/test-plan.md`; update the coverage there.
-  4. ADR in `docs/decisions/` only for a decision with a trade-off or risk, never for cosmetics.
-  5. `docs/modes.md` when the change does not apply to every mode; `docs/discrepancies.md`: close the item or add one.
+  4. `docs/qa-brief.md`: when a manual case is added, changed or removed, update the brief in the same commit — testers and browser agents read only that file.
+  5. ADR in `docs/decisions/` only for a decision with a trade-off or risk, never for cosmetics.
+  6. `docs/modes.md` when the change does not apply to every mode; `docs/discrepancies.md`: close the item or add one.
 - A purely visual change with no behaviour change needs only the CHANGELOG entry.
 - Rules below cover code structure only; behaviour is specified in `docs/` and not repeated here.
 
