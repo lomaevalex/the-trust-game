@@ -373,7 +373,7 @@ function Final({ f, meId, name, total, action }: { f: FinalStats; meId: number; 
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">Итоги · {name}</p>
         <h1 className="mt-2 text-3xl font-bold">
-          <span className="font-mono">{total}</span> баллов
+          <span className="font-mono">{total}</span> {pointsWord(total)}
         </h1>
         {f.inTop3 && <p className="mt-2 rounded-md bg-success/15 px-3 py-2 text-sm font-semibold text-success">Вы в ТОП-3 блока-победителя!</p>}
         {f.isCraftiest && <p className="mt-2 rounded-md bg-success/15 px-3 py-2 text-sm font-semibold text-success">Ваш приз — «Самый хитрый»!</p>}

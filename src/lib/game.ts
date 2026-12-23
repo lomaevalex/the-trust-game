@@ -21,6 +21,13 @@ export const LAST_NAMES = ["Smith","Johnson","Brown","Taylor","Miller","Wilson",
 export function botName(r: { seed: number }): string {
   return `${FIRST_NAMES[Math.floor(rnd(r) * FIRST_NAMES.length)]} ${LAST_NAMES[Math.floor(rnd(r) * LAST_NAMES.length)]}`;
 }
+/** Masked name of the house bot: derived only from the room code and the match id, so it never
+ *  changes during a match and never touches the room's random sequence. */
+export function houseName(code: string, matchId: number): string {
+  let h = Math.imul(matchId, 7919);
+  for (let i = 0; i < code.length; i++) h = (Math.imul(h, 31) + code.charCodeAt(i)) | 0;
+  return botName({ seed: h });
+}
 
 export const TURNS = 10;
 export const BLOCKS = 6;
@@ -28,7 +35,7 @@ export const REP_LEN = 15;
 export const MAX_PLAYERS = 600;
 export const HOUSE = -1;
 export const PROPOSAL_TTL = 20_000;
-export const APP_VERSION = "v1.17";
+export const APP_VERSION = "v1.18";
 /** Reputation cell: points of a resolved turn, or "s" for a skipped turn (0 points, shown green). */
 export type Mark = number | "s";
 
@@ -999,7 +1006,7 @@ export function playerView(room: Room, pid: number, now: number): PlayerView {
       status = "match";
       match = {
         turn: m.turn,
-        oppName: opp === HOUSE ? botName({ seed: m.id * 7919 + room.seed }) : room.players[opp].name,
+        oppName: opp === HOUSE ? houseName(room.code, m.id) : room.players[opp].name,
         oppRep: cfg.hist ? repOf(room, opp).slice(-cfg.hist) : null,
         waiting: mine !== null && !isBot(room, pid),
         revealUntil: m.revealUntil,

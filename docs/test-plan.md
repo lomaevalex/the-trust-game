@@ -1,6 +1,6 @@
 # План тестирования
 
-Соответствие требований существующим автотестам в `src/test/` на версии v1.17. Запуск: `npm test` (`vitest run`). На 23.12.2026: 9 файлов, 97 тестов, все проходят.
+Соответствие требований существующим автотестам в `src/test/` на версии v1.18. Запуск: `npm test` (`vitest run`). На 23.12.2026: 10 файлов, 112 тестов, все проходят.
 
 ## Сводка
 
@@ -16,7 +16,7 @@
 
 | Файл | Тестов | Что проверяет |
 |---|---|---|
-| `game.test.ts` | 21 | выплаты, боты, пары внутри блока, прогон на 600, отказы, призы, гистограммы, темп ботов, расписания |
+| `game.test.ts` | 22 | выплаты, боты, пары внутри блока, прогон на 600, отказы, призы, гистограммы, темп ботов, расписания |
 | `qa.test.ts` | 21 | QA-правки v1.8: победители, ТОП-3, «Самый хитрый», места блоков, пропуски, вход после старта, согласие, фразы, склонение, данные о стратегиях |
 | `join.test.ts` | 14 | идентификация игроков (7 сценариев × 2 темы), включая TG-JOIN-017 |
 | `event.test.ts` | 6 | команды «Итогов 2026»: шаги, сброс, кнопка пульта, QR, заполнение ботами |
@@ -25,6 +25,7 @@
 | `rank.test.ts` | 3 | блок «Ваше место в рейтинге» |
 | `app-routing.test.tsx` | 1 | главная страница находится маршрутизатором |
 | `v117.test.ts` | 3 | правки v1.17: «Самый хитрый» в правилах, число блоков у ведущего, Cache-Control |
+| `v118.test.tsx` | 14 | правки v1.18: склонение счёта на итоговом экране игрока (обе темы) |
 
 ## Требование → тесты
 
@@ -61,7 +62,7 @@
 | TG-MATCH-005 | Длительность игры и дедлайн | частично | `game.test.ts` › single-player launch and paced simulation › does not instantaneously finish unplayed bot turns at the deadline<br>`game.test.ts` › rules › pairs only within a block, 600-player full run finishes |
 | TG-MATCH-006 | Недоигранные ходы дают 0 обоим | да | `qa.test.ts` › 5. skipped turns in reputation › no partner → ten green zeros; partial → remaining zeros; mutual cheat stays yellow 0<br>`game.test.ts` › single-player launch and paced simulation › does not instantaneously finish unplayed bot turns at the deadline |
 | TG-MATCH-007 | Без пары за всю игру — 10 пропусков | да | `qa.test.ts` › 5. skipped turns in reputation › no partner → ten green zeros; partial → remaining zeros; mutual cheat stays yellow 0 |
-| TG-MATCH-008 | Фиксированные пары в играх 1–3 | да | `game.test.ts` › single-player launch and paced simulation › starts with one player paired with Copycat<br>`game.test.ts` › rules › pairs only within a block, 600-player full run finishes |
+| TG-MATCH-008 | Фиксированные пары в играх 1–3 | да | `game.test.ts` › single-player launch and paced simulation › starts with one player paired with Copycat<br>`game.test.ts` › rules › pairs only within a block, 600-player full run finishes<br>`game.test.ts` › single-player launch and paced simulation › TG-MATCH-008: the house bot keeps one masked name for the whole match, in both online modes |
 | TG-MATCH-009 | Накопление счёта | частично | `game.test.ts` › rules › red cross only for cheating a cooperator |
 | TG-MATCH-010 | Досрочное завершение всей игры ведущим | частично | `qa.test.ts` › 10. strategy data › records real players only, with bot partner actions and no names |
 | TG-MATCH-011 | Фазы комнаты | частично | `game.test.ts` › rules › pairs only within a block, 600-player full run finishes<br>`event.test.ts` › Итоги 2026 remote › hides the next-game button while a game runs and after the last game |
@@ -132,7 +133,7 @@
 | TG-PLAY-004 | Показ блока на этапе 4 | нет | — |
 | TG-PLAY-005 | Верхняя строка экрана хода | нет | — |
 | TG-PLAY-006 | Счёт по центру без наложений | нет | — |
-| TG-PLAY-007 | Склонение слова «балл» | да | `pilot.test.tsx` › Pilot rules › pointsWord (it.each: 1, 21, 101, 2–4, 22–24, 0, 5–20, 25–30, 11–14, отрицательные) |
+| TG-PLAY-007 | Склонение слова «балл» | да | `pilot.test.tsx` › Pilot rules › pointsWord (it.each: 1, 21, 101, 2–4, 22–24, 0, 5–20, 25–30, 11–14, отрицательные)<br>`v118.test.tsx` › v1.18 fixes › TG-PLAY-007: the final screen declines the total (it.each: 1, 2, 4, 5, 11–14, 21, 0, −1, −2, −5, −11) |
 | TG-PLAY-008 | Карточка соперника | нет | — |
 | TG-PLAY-009 | Шапка игрового блока | нет | — |
 | TG-PLAY-010 | Ряд из 10 ячеек ходов | нет | — |
@@ -247,6 +248,15 @@
 | TG-LOAD-015 | Снимки для графиков | нет | — |
 | TG-LOAD-016 | Контракт `/api/room` | нет | — |
 | TG-LOAD-017 | Cache-Control для HTML и ассетов | да | `v117.test.ts` › v1.17 fixes › TG-LOAD-017: HTML is never cached, hashed build files are cached forever, API answers are left alone |
+
+## Ручные проверки v1.18
+
+Выполнены 23.12.2026 сценарием в браузере (Playwright, сервер разработки, 393 px). Кейсы для тестера — С3.5, С3.10, С9.3, С9.5, С8.1 и С10.3 в [qa-brief.md](qa-brief.md).
+
+| Требование | Что проверить | Результат 23.12.2026 |
+|---|---|---|
+| TG-MATCH-008 | Онлайн-игра и архитекторы, один игрок без ботов: имя в карточке соперника / коллеги одно и то же до первого хода, после трёх ходов подряд и после F5. | пройдено: 5 замеров в каждом режиме (до хода, после ходов 1–3, после F5) — имя одно и то же |
+| TG-PLAY-007, TG-PLAY-017 | Итоги игрока: счёт со словом «балл» в правильной форме. | в браузере увидено «6 баллов» (оба режима); формы «балл» и «балла» проверены только автотестом `v118.test.tsx` |
 
 ## Ручные проверки v1.17
 
@@ -500,3 +510,5 @@ A-11 (удаление мёртвого кода): поиск по `src/` не �
 | `v117.test.ts` › v1.17 fixes › TG-PLAY-028: stage 4 rules mention «Самый хитрый» in every mode | TG-PLAY-028, TG-PLAY-026 |
 | `v117.test.ts` › v1.17 fixes › TG-HOST-018: the host view reports the number of blocks actually formed | TG-HOST-018, TG-BLOCK-002 |
 | `v117.test.ts` › v1.17 fixes › TG-LOAD-017: HTML is never cached, hashed build files are cached forever, API answers are left alone | TG-LOAD-017 |
+| `game.test.ts` › single-player launch and paced simulation › TG-MATCH-008: the house bot keeps one masked name for the whole match, in both online modes | TG-MATCH-008, TG-PLAY-008 |
+| `v118.test.tsx` › v1.18 fixes › TG-PLAY-007: the final screen declines the total | TG-PLAY-007, TG-PLAY-017 |

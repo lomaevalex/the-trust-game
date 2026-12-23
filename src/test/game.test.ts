@@ -150,6 +150,38 @@ describe("final prizes and distributions", () => {
 });
 
 describe("single-player launch and paced simulation", () => {
+  it("TG-MATCH-008: the house bot keeps one masked name for the whole match, in both online modes", () => {
+    for (const theme of [undefined, "architects"] as const) {
+      const room = createRoom("DFE3N", "h", 12345, 0);
+      if (theme) room.theme = theme;
+      addPlayer(room, "Юрий", "a", null, 0);
+      startRoom(room);
+      startGame(room, 0);
+      const match = [...room.matches.values()][0];
+      expect(match.b).toBe(HOUSE);
+      const name = playerView(room, 0, 0).match?.oppName;
+      expect(name).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
+      let now = 0;
+      for (let turn = 0; turn < 5; turn++) {
+        // before the move, while waiting for the bot, during the reveal and after a reload (a fresh view)
+        expect(playerView(room, 0, now).match?.oppName).toBe(name);
+        playerMove(room, 0, turn % 2 ? "D" : "C", now);
+        expect(playerView(room, 0, now).match?.oppName).toBe(name);
+        now += 2500;
+        tick(room, now);
+        expect(playerView(room, 0, now).match?.oppName).toBe(name);
+        now += 1500;
+        tick(room, now);
+      }
+      expect(match.turn).toBe(5);
+      expect(match.b).toBe(HOUSE);
+      // reading the view must not advance the room's random sequence
+      const seed = room.seed;
+      playerView(room, 0, now);
+      expect(room.seed).toBe(seed);
+    }
+  });
+
   it("keeps an empty room in the lobby", () => {
     const room = createRoom("T", "h", 1, 0);
     startRoom(room);
